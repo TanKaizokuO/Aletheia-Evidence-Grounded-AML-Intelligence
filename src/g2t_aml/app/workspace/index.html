@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Investigate transaction networks and verify draft SAR narratives against case evidence.">
+  <meta name="color-scheme" content="dark">
+  <title>Aletheia · Investigation workspace</title>
+  <link rel="icon" href="/workspace/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/workspace/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/workspace/styles.css">
+  <script type="module" src="/workspace/workspace.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-network" viewBox="0 0 24 24"><path d="M10 10 6 6m8 4 4-4m-6 9v4"/><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="20" r="2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M5 17v3h14v-3"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-document" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zm8 0v5h4M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5m10-4a7 7 0 0 0-12-4L4 9m1 5a7 7 0 0 0 12 4l3-3"/></symbol>
+  </svg>
+  <a href="#workbench" class="skip">Skip to workspace</a>
+  <header class="masthead">
+    <a class="wordmark" href="/" aria-label="Aletheia workspace home"><img src="/workspace/mark.svg" alt="" width="33" height="33"><span>Aletheia</span></a>
+    <span class="masthead-label">Financial crime research</span>
+    <div class="masthead-actions">
+      <span class="service-state" id="service-state" data-tone="neutral">Checking inference</span>
+      <button id="new-case" class="button quiet" type="button"><svg><use href="#i-plus"/></svg>New investigation</button>
+    </div>
+  </header>
+
+  <main class="frame" id="workbench">
+    <aside class="rail" aria-label="Investigation setup">
+      <div class="rail-heading"><h2>Case setup</h2><p>Choose the evidence and focal account.</p></div>
+      <button id="setup-toggle" class="button quiet setup-toggle" type="button" aria-controls="setup-body" aria-expanded="true">Case setup <svg><use href="#i-minus"/></svg></button>
+      <div id="setup-body" class="setup-body">
+      <fieldset id="inputs" class="setup">
+        <legend>Evidence source</legend>
+        <div class="source-menu" aria-label="Evidence source">
+          <button type="button" data-source="sample" aria-pressed="true"><svg><use href="#i-network"/></svg>Synthetic sample</button>
+          <button type="button" data-source="upload" aria-pressed="false"><svg><use href="#i-upload"/></svg>Upload transactions</button>
+          <button type="button" data-source="dataset" aria-pressed="false"><svg><use href="#i-database"/></svg>Held-out AMLworld</button>
+        </div>
+        <p class="hint" id="sample-info">Built-in synthetic layering example. No customer data.</p>
+        <div id="upload-controls" hidden>
+          <label for="file" class="label">Transaction file</label>
+          <input type="file" id="file" accept=".csv,.json,.graphml,.xml" aria-describedby="file-help">
+          <p class="hint" id="file-help">CSV, JSON or GraphML. Up to 200 MiB.</p>
+          <label class="check-field"><input type="checkbox" id="skip-invalid"> Skip invalid rows</label>
+        </div>
+        <div id="case-controls" hidden>
+          <label for="case-search" class="label">Filter held-out cases</label>
+          <input type="search" id="case-search" placeholder="Case ID, label or typology" autocomplete="off">
+          <label for="case-id" class="label">Test-split case</label>
+          <select id="case-id" disabled></select>
+          <p id="case-match" class="hint" role="status"></p>
+        </div>
+        <a class="text-action" href="/api/sample" download><svg><use href="#i-download"/></svg>Download sample CSV</a>
+        <div id="input-notices" class="input-notices" hidden></div>
+        <div class="account-control">
+          <label for="account" class="label">Focal account</label>
+          <select id="account" disabled></select>
+          <p id="account-help" class="hint">Select a source to list accounts.</p>
+        </div>
+        <button class="button primary full" id="analyse" type="button" disabled>Analyse transactions <svg><use href="#i-arrow"/></svg></button>
+      </fieldset>
+      <div id="score-card" class="score-card" hidden>
+        <h3>Encoder triage signal</h3>
+        <strong id="score"></strong>
+        <p id="score-detail" class="hint"></p>
+        <p class="hint">A triage signal, not proof of wrongdoing.</p>
+      </div>
+      </div>
+      <footer class="rail-footer">Drafts for investigator review.<br>Not findings or filing-ready reports.</footer>
+    </aside>
+
+    <div class="work">
+      <header class="case-header">
+        <h1>Transaction investigation</h1>
+        <p id="case-context">Trace the network. Draft from the evidence.</p>
+        <span class="source-badge" id="source-badge" hidden></span>
+      </header>
+      <nav class="steps" aria-label="Investigation stages">
+        <button data-view="investigate" type="button" aria-current="step"><span>01</span>Investigate</button>
+        <button data-view="draft" type="button" disabled><span>02</span>Draft SAR</button>
+        <button data-view="review" type="button" disabled><span>03</span>Verify &amp; export</button>
+      </nav>
+      <div id="progress" class="progress" role="status" hidden><progress aria-label="Investigation in progress"></progress><span id="progress-text"></span></div>
+      <div id="error" class="notice" data-tone="error" role="alert" hidden></div>
+
+      <section id="investigate" aria-label="Investigate">
+        <div id="case-empty" class="empty">
+          <svg><use href="#i-network"/></svg><h2>No case analysed</h2><p id="case-empty-copy">Use the synthetic sample, upload transactions, or choose a held-out AMLworld case.</p>
+        </div>
+        <div id="evidence" hidden>
+          <dl class="case-stats" id="case-stats"></dl>
+          <div class="evidence-toolbar">
+            <div class="segments" aria-label="Evidence view">
+              <button type="button" data-evidence="network" aria-pressed="true">Network</button>
+              <button type="button" data-evidence="transactions" aria-pressed="false">Transactions</button>
+              <button type="button" data-evidence="facts" aria-pressed="false">Case facts</button>
+            </div>
+            <button class="button quiet next" type="button" data-view="draft">Draft SAR <svg><use href="#i-arrow"/></svg></button>
+          </div>
+          <div class="network" id="network">
+            <div class="graph-heading"><h2>Transaction network</h2><label><span>Flow</span><select id="flow" aria-label="Transaction flow"><option value="all">All transactions</option><option value="in">Focal inflow</option><option value="out">Focal outflow</option></select></label></div>
+            <div class="plot" id="plot">
+              <canvas id="graph" aria-label="Transaction network. Use Inspect account or the Transactions view for a keyboard-accessible equivalent."></canvas>
+              <div class="graph-tools" aria-label="Graph zoom">
+                <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-plus"/></svg></button>
+                <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-minus"/></svg></button>
+                <button type="button" class="icon-button" id="fit" aria-label="Fit network" title="Fit network"><svg><use href="#i-fit"/></svg></button>
+              </div>
+              <p class="plot-note" id="plot-note" hidden></p>
+            </div>
+            <div class="graph-caption"><span><i class="legend-focal"></i> Focal account</span><span><i class="legend-linked"></i> Counterparty</span><span class="graph-hint">Select a node or transfer to inspect it</span></div>
+            <div class="inspector"><label>Inspect account <select id="inspect-account"></select></label><div id="inspection" aria-live="polite"></div></div>
+          </div>
+          <div id="transactions" class="panel" hidden>
+            <div class="panel-heading"><h2>Transactions</h2><label>Search transfers <input type="search" id="transaction-search" placeholder="Account or currency"></label></div>
+            <div id="transaction-table"></div>
+            <div class="pagination"><button class="button quiet" id="tx-prev" type="button">Previous</button><span id="tx-page" role="status"></span><button class="button quiet" id="tx-next" type="button">Next</button></div>
+          </div>
+          <div id="facts" class="panel" hidden><h2>Case facts</h2><div id="facts-content"></div></div>
+          <details class="case-notes"><summary>Case scope and caveats</summary><div id="case-notes"></div></details>
+        </div>
+      </section>
+
+      <section id="draft" class="panel draft" aria-labelledby="draft-heading" hidden>
+        <div class="panel-heading"><div><h2 id="draft-heading">Draft a SAR narrative</h2><p>Choose a method. Aletheia checks each draft against this case’s fact record.</p></div><button class="button quiet" type="button" id="recheck"><svg><use href="#i-refresh"/></svg>Re-check server</button></div>
+        <p id="method-status" class="hint" role="status"></p>
+        <details class="connection"><summary>Inference connection details</summary><p id="connection-info" class="hint"></p></details>
+        <fieldset class="method-set" id="methods"><legend>Generation method</legend><div id="method-list"></div></fieldset>
+        <div class="draft-actions"><button class="button primary" id="generate" type="button">Generate SAR <svg><use href="#i-arrow"/></svg></button><button type="button" class="button quiet" id="view-review" data-view="review" hidden>Review results <svg><use href="#i-arrow"/></svg></button></div>
+        <p class="hint">Review all claims and omissions before relying on a draft.</p>
+      </section>
+
+      <section id="review" aria-label="Verify and export" hidden>
+        <div class="review-grid">
+          <article class="panel narrative-panel" aria-labelledby="narrative-heading">
+            <div class="panel-heading"><div><h2 id="narrative-heading">Draft narrative</h2><p id="narrative-source"></p></div></div>
+            <div id="narrative-note" class="notice" hidden></div>
+            <div id="narrative-text" class="narrative-text"></div>
+            <p class="hint">Draft for investigator review. Not for filing.</p>
+          </article>
+          <div class="panel verdict-panel">
+            <h2>Verification</h2><div id="verdict"></div><dl class="verdict-stats" id="verdict-stats"></dl>
+            <p class="hint" id="coverage"></p>
+            <h3>Evidence exports</h3>
+            <div class="exports" id="exports"></div>
+          </div>
+        </div>
+        <details class="panel review-details" id="claim-details">
+          <summary><span>Claim-by-claim evidence</span><small id="claim-count"></small></summary>
+          <label>Filter verdict <select id="claim-filter"><option value="all">All claims</option><option value="supported">Supported</option><option value="contradicted">Contradicted</option><option value="unverifiable">Unverifiable</option></select></label>
+          <div id="claim-list"></div>
+        </details>
+        <details class="panel review-details" id="omission-details">
+          <summary><span>Omissions</span><small id="omission-count"></small></summary>
+          <div id="omission-list"></div>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

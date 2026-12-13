@@ -20,7 +20,7 @@ def client(tmp_path):
     return TestClient(create_chat_app(paths, url="http://127.0.0.1:9"))
 
 
-def test_upload_analysis_template_and_bundle(client, tmp_path):
+def test_upload_analysis_template_and_bundle(client):
     sid = client.post("/api/sessions").json()["session_id"]
     base = f"/api/sessions/{sid}"
     assert client.post(base + "/analyse", json={"account": "unknown"}).status_code == 400
@@ -30,12 +30,22 @@ def test_upload_analysis_template_and_bundle(client, tmp_path):
         ).status_code
         == 400
     )
-    sample = write_sample_csv(tmp_path / "sample.csv")
-    response = client.post(base + "/upload", files={"file": (sample.name, sample.read_bytes())})
+    sample = client.get("/api/sample")
+    assert sample.headers["content-disposition"] == 'attachment; filename="sample_transactions.csv"'
+    response = client.post(
+        base + "/upload", files={"file": ("sample_transactions.csv", sample.content)}
+    )
     assert response.status_code == 200, response.text
-    account = response.json()["accounts"][0]["account"]
+    account = "011|8SYN0001A"
     response = client.post(base + "/analyse", json={"account": account})
     assert response.status_code == 200, response.text
+    analysis = response.json()
+    graph = client.get(base + "/graph-data").json()
+    assert graph["focal_account"] == account
+    assert len(graph["nodes"]) == analysis["stats"]["n_accounts"]
+    assert len(graph["edges"]) == analysis["stats"]["n_transactions"]
+    assert sum(edge["src"] == account for edge in graph["edges"]) == 8
+    assert any(edge["payment_currency"] == "US Dollar" for edge in graph["edges"])
     response = client.post(base + "/generate", json={"method": "S1"})
     assert response.status_code == 400
     assert "unreachable" in response.json()["detail"]
@@ -53,6 +63,39 @@ def test_upload_analysis_template_and_bundle(client, tmp_path):
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         assert set(archive.namelist()) == {"sar.txt", "claims.csv", "investigation.json"}
         assert result["narrative"]["text"] in archive.read("sar.txt").decode()
+        for name in archive.namelist():
+            single = client.get(base + "/exports/" + name)
+            assert single.headers["content-disposition"] == f'attachment; filename="{name}"'
+            assert single.content == archive.read(name)
+    assert client.get(base + "/exports/unknown").status_code == 404
+
+
+def test_invalid_upload_drops_stale_evidence_and_can_be_revalidated(client):
+    base = "/api/sessions/" + client.post("/api/sessions").json()["session_id"]
+    sample = client.get("/api/sample").content
+    account = "011|8SYN0001A"
+    file = {"file": ("sample.csv", sample)}
+    assert client.post(base + "/upload", files=file).status_code == 200
+    assert client.post(base + "/analyse", json={"account": account}).status_code == 200
+    assert client.post(base + "/generate", json={"method": "Template"}).status_code == 200
+
+    first_valid_row = sample.splitlines()[1]
+    invalid_row = b"invalid-date," + first_valid_row.split(b",", 1)[1] + b"\n"
+    file = {"file": ("mixed.csv", sample + invalid_row)}
+    bad = client.post(base + "/upload", files=file)
+    assert bad.status_code == 400
+    report = bad.json()["detail"]["report"]
+    assert report["issues"][-1]["severity"] == "error"
+    assert client.get(base + "/graph-data").status_code == 400
+    assert client.get(base + "/exports/sar.txt").status_code == 400
+
+    partial = client.post(base + "/upload?skip_invalid_rows=true", files=file)
+    assert partial.status_code == 200
+    assert partial.json()["report"]["n_rows_accepted"] == len(sample.splitlines()) - 1
+    assert client.post(base + "/analyse", json={"account": account}).status_code == 200
+    assert client.get(base + "/exports/sar.txt").status_code == 400
+    assert client.delete(base).status_code == 204
+    assert client.get(base + "/graph-data").status_code == 404
 
 
 def test_unreachable_server_uses_only_eligible_precomputed_output(tmp_path, monkeypatch):
@@ -72,6 +115,9 @@ def test_unreachable_server_uses_only_eligible_precomputed_output(tmp_path, monk
     sid = client.post("/api/sessions").json()["session_id"]
     base = f"/api/sessions/{sid}"
     assert client.post(base + "/analyse", json={"case_id": case.case_id}).status_code == 200
+    methods = client.get(base + "/methods").json()
+    assert methods["methods"] == ["Template"]
+    assert methods["precomputed"] == ["S1"]
     response = client.post(base + "/generate", json={"method": "S1"})
     assert response.status_code == 200, response.text
     assert response.json()["fallback"] is True

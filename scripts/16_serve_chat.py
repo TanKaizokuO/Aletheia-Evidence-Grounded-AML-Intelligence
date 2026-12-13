@@ -1,4 +1,4 @@
-"""Run the local Aletheia chat interface."""
+"""Run a local Aletheia investigation interface."""
 
 from __future__ import annotations
 
@@ -17,9 +17,14 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8503)
     parser.add_argument("--generator-url", default=generator_url())
+    parser.add_argument(
+        "--workspace", action="store_true", help="Serve the investigation workspace"
+    )
     args = parser.parse_args()
     uvicorn.run(
-        create_chat_app(resolve_paths(), url=args.generator_url), host=args.host, port=args.port
+        create_chat_app(resolve_paths(), url=args.generator_url, workspace=args.workspace),
+        host=args.host,
+        port=args.port,
     )
 
 

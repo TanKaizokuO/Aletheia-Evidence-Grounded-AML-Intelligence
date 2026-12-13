@@ -93,12 +93,6 @@ api = [
   "anthropic==0.69.0",
 ]
 
-# --- app: the investigation tool (`make app`). Light; no torch. ---
-app = [
-  "streamlit>=1.38",
-  "pyvis>=0.3.2",
-]
-
 # --- serve: the GPU-host inference server for the app's LLM methods. ---
 serve = [
   "fastapi>=0.110",
@@ -106,7 +100,7 @@ serve = [
   "httpx>=0.27",
 ]
 
-# --- chat: local browser interface; independent of Streamlit. ---
+# --- chat: local investigation workspace and chat; no torch or Node.js. ---
 chat = [
   "fastapi>=0.110",
   "uvicorn>=0.29",

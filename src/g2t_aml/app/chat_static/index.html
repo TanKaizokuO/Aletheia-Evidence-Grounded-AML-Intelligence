@@ -15,7 +15,7 @@
 let session='', cases=[]; const messages=document.querySelector('#messages'), typing=document.querySelector('#typing');
 function bubble(text, who='bot'){const box=document.createElement('div');box.className='message '+who;const label=document.createElement('div');label.className='meta';label.textContent=who==='bot'?'Aletheia':'You';box.append(label);if(text){const p=document.createElement('div');p.textContent=text;box.append(p)}messages.append(box);box.scrollIntoView({block:'end'});return box}
 function buttons(box, entries){const row=document.createElement('div');row.className='buttons';for(const [label,fn] of entries){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);row.append(b)}box.append(row)}
-async function api(path, options){const r=await fetch(path,options);if(!r.ok){let e;try{e=(await r.json()).detail}catch{e=r.statusText}throw new Error(typeof e==='string'?e:JSON.stringify(e))}return r.json()}
+async function api(path, options){const r=await fetch(path,options);if(!r.ok){let e;try{e=(await r.json()).detail}catch{e=r.statusText}throw new Error(typeof e==='string'?e:e?.message??JSON.stringify(e))}return r.json()}
 async function work(fn){typing.hidden=false;try{await fn()}catch(e){bubble(e.message)}finally{typing.hidden=true}}
 function post(path,data){return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}
 const base=()=>'/api/sessions/'+encodeURIComponent(session);

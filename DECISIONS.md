@@ -3718,3 +3718,13 @@ are unchanged.**
   laundering pattern" alongside a frozen descriptor, which is interpretive. Every
   trained-arm Method A ZHR is an upper bound, and the two columns are always reported side
   by side.
+
+## D-124
+
+**Use one local investigation API for two browser views.** `make app` replaces the
+Streamlit investigation page with an evidence-first web workspace; `make chat` keeps the
+chat view. Native browser modules avoid a second build/runtime stack. The graph and
+transaction table consume the same case edges, and all narratives, verification verdicts
+and evidence exports still come from the Python pipeline. The opening case is the real
+built-in synthetic upload, not hardcoded display data. Streamlit annotation and study
+interfaces are unchanged.

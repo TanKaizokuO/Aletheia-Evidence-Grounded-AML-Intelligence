@@ -2,12 +2,12 @@
 
 Aletheia was developed as *Graph2Text AML*; the Python package is still `g2t_aml`.
 
-## Chat interface
+## Investigation workspace
 
-Run `make chat` and open <http://127.0.0.1:8503>. Upload transactions or choose a
-held-out case, then generate and verify a draft narrative. Template generation runs locally;
-model methods require the separately configured inference server. The interface is for
-investigator review, not filing.
+Run `make app` and open <http://127.0.0.1:8501>. The workspace opens on a synthetic case
+you can inspect immediately. Upload transactions or choose a held-out AMLworld case, then
+draft a narrative and check its claims and omissions. `make chat` remains available at
+<http://127.0.0.1:8503>. Both interfaces are for investigator review, not filing.
 
 **Generating Suspicious Activity Report narratives from flagged transaction subgraphs.**
 
@@ -169,17 +169,24 @@ make help          # every target
 
 ## Investigation app
 
-`make app` starts a single-page Streamlit tool that takes one account from transactions to a verified draft SAR narrative:
+`make app` serves the investigation workspace on <http://127.0.0.1:8501>. It uses the
+same backend as `make chat`, with no separate frontend build or Node.js runtime.
 
-1. **Input.** Upload a CSV, JSON or GraphML file of transactions, or pick a held-out AMLworld test case. A synthetic sample CSV is available in the app for the upload path. Held-out mode needs the local AMLworld store (`make data`, `make cases`; see [Full reproduction](#full-reproduction)). Uploads need no dataset.
-2. **Analyse.** Choose an account and click **Analyse Transactions**. You get the transaction graph, statistics per currency (amounts are never summed across currencies) and a model score from the GATv2 encoder, labelled as *a triage signal, not proof of wrongdoing*.
-3. **Generate SAR.** Pick Template, S1, B7 or B6. The Template runs locally; the LLM methods call the GPU inference server. Each draft is verified automatically: its claims are checked against the case's fact record with the evaluation's own faithfulness scorer, and omitted exculpatory facts are listed.
-4. **Download.** `sar.txt` (the draft with a provenance header), `investigation.json` (analysis, narrative and verification in full) and `claims.csv` (every claim and omission).
+1. **Choose evidence.** Start with the synthetic sample, upload CSV, JSON or GraphML (with
+   row-level validation and an option to skip invalid rows), or filter the held-out AMLworld
+   test cases. Held-out mode needs the local store (`make data`, `make cases`; see
+   [Full reproduction](#full-reproduction)). Uploads need no dataset.
+2. **Investigate.** Select a focal account and analyse it. Inspect accounts and transfers
+   on the graph or in the transaction table. Case facts show separately grouped currencies.
+   The GATv2 encoder score, when available, is *a triage signal, not proof of wrongdoing*.
+3. **Draft and verify.** Template runs locally; S1, B7 and B6 use the GPU inference server
+   when their models are loaded. The existing faithfulness scorer checks the draft.
+   Expand the verdicts to see claims, their evidence, and omissions.
+4. **Export.** Download `sar.txt`, `investigation.json` and `claims.csv` separately or
+   together as `evidence.zip`.
 
-```bash
-uv sync --extra app     # Streamlit and pyvis
-make app                # Streamlit prints its local URL
-```
+The server binds to localhost by default and holds investigations in memory. This is a
+local research interface, not a public service or a store for customer data.
 
 The model score also needs torch and torch-geometric (the `graph` extra, which `make install-gpu` installs with the PyG wheels) and the GATv2 seed-42 checkpoint at `artifacts/checkpoints/encoder/gatv2/gatv2_seed42.pt`. Without either, the score reads *unavailable* and says why. Run `make install-gpu` after `uv sync`, because `uv sync` removes extras it was not asked for.
 

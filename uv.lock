@@ -662,10 +662,6 @@ dependencies = [
 api = [
     { name = "anthropic" },
 ]
-app = [
-    { name = "pyvis" },
-    { name = "streamlit" },
-]
 chat = [
     { name = "fastapi" },
     { name = "httpx" },
@@ -760,7 +756,6 @@ requires-dist = [
     { name = "pyarrow", specifier = "==17.0.0" },
     { name = "pydantic", specifier = "==2.9.2" },
     { name = "python-multipart", marker = "extra == 'chat'", specifier = ">=0.0.9" },
-    { name = "pyvis", marker = "extra == 'app'", specifier = ">=0.3.2" },
     { name = "pyvis", marker = "extra == 'chat'", specifier = ">=0.3.2" },
     { name = "pyyaml", specifier = "==6.0.2" },
     { name = "reportlab", marker = "extra == 'human'", specifier = "==4.2.5" },
@@ -773,7 +768,6 @@ requires-dist = [
     { name = "sentencepiece", marker = "extra == 'llm'", specifier = "==0.2.0" },
     { name = "statsmodels", marker = "extra == 'eval'", specifier = "==0.14.4" },
     { name = "statsmodels", marker = "extra == 'stats'", specifier = "==0.14.4" },
-    { name = "streamlit", marker = "extra == 'app'", specifier = ">=1.38" },
     { name = "streamlit", marker = "extra == 'human'", specifier = "==1.39.0" },
     { name = "torch", marker = "extra == 'graph'", specifier = "==2.4.0" },
     { name = "torch", marker = "extra == 'llm'", specifier = "==2.4.0" },
@@ -787,7 +781,7 @@ requires-dist = [
     { name = "vllm", marker = "extra == 'llm'", specifier = "==0.6.2" },
     { name = "wandb", marker = "extra == 'graph'", specifier = "==0.18.3" },
 ]
-provides-extras = ["graph", "llm", "stats", "eval", "api", "app", "serve", "chat", "human"]
+provides-extras = ["graph", "llm", "stats", "eval", "api", "serve", "chat", "human"]
 
 [package.metadata.requires-dev]
 dev = [

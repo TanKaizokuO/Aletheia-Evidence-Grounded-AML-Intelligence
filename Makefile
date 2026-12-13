@@ -396,7 +396,7 @@ benchmark-gate:  ## [Phase 13] The gate: protocol, percentiles, cost model, tabl
 
 .PHONY: app
 app:  ## Launch the investigation app (upload or held-out case -> graph -> SAR -> verification)
-	$(RUN) --extra app streamlit run src/g2t_aml/app/streamlit_app.py
+	$(RUN) --extra chat python scripts/16_serve_chat.py --workspace --port 8501
 
 .PHONY: chat
 chat:  ## Launch the local HTML investigation chat on port 8503

@@ -6,19 +6,25 @@ import io
 import json
 import uuid
 import zipfile
-from dataclasses import dataclass
+from _thread import LockType
+from collections import OrderedDict
+from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from g2t_aml.app.generation import generate
 from g2t_aml.app.pipeline import (
     AppPaths,
+    CaseSummary,
     DatasetStore,
     analyse,
+    build_index,
     export_bundle,
     list_accounts,
     load_dataset_case,
@@ -33,12 +39,21 @@ from g2t_aml.app.service import (
     generator_url,
     graph_html,
     parse_upload,
+    sample_csv_bytes,
     scorer,
     test_cases,
 )
 from g2t_aml.app.upload import ParsedUpload, UploadError
+from g2t_aml.data.case_extraction import GraphIndex
 
 SYSTEMS = ("S1", "B7", "B6")
+MAX_SESSIONS = 64
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+EXPORT_TYPES = {
+    "sar.txt": "text/plain",
+    "investigation.json": "application/json",
+    "claims.csv": "text/csv",
+}
 
 
 @dataclass
@@ -46,10 +61,25 @@ class Session:
     """State belonging to one browser session."""
 
     upload: ParsedUpload | None = None
+    index: GraphIndex | None = None
     analysis: Analysis | None = None
     seed_node: str | None = None
     narrative: Narrative | None = None
     verification: Verification | None = None
+    export_files: dict[str, str] | None = None
+    lock: LockType = field(default_factory=Lock)
+
+    def clear_draft(self) -> None:
+        """Discard the previous narrative and every result derived from it."""
+        self.narrative = None
+        self.verification = None
+        self.export_files = None
+
+    def clear_analysis(self) -> None:
+        """Discard the previous analysis and its draft."""
+        self.analysis = None
+        self.seed_node = None
+        self.clear_draft()
 
 
 class AnalysisRequest(BaseModel):
@@ -66,152 +96,211 @@ class GenerationRequest(BaseModel):
     system: str = "S1"
 
 
-def create_chat_app(paths: AppPaths, *, url: str | None = None) -> FastAPI:  # noqa: PLR0915
-    """Create the chat API with isolated, in-memory investigation sessions.
+def create_chat_app(  # noqa: PLR0915
+    paths: AppPaths, *, url: str | None = None, workspace: bool = False
+) -> FastAPI:
+    """Create the local investigation API and serve the selected browser interface.
 
     Args:
         paths: Resolved application data paths.
         url: Inference server URL, defaulting to the environment setting.
+        workspace: Serve the graph-first workspace instead of chat at the root URL.
 
     Returns:
         The ASGI application.
     """
-    app = FastAPI(title="Aletheia chat")
+    app = FastAPI(title="Aletheia investigations")
+    static = Path(__file__).parent
+    if workspace:
+        app.mount("/workspace", StaticFiles(directory=static / "workspace"), name="workspace")
     store = DatasetStore.from_paths(paths)
-    sessions: dict[str, Session] = {}
+    store_lock = Lock()
+    sessions: OrderedDict[str, Session] = OrderedDict()
+    sessions_lock = Lock()
     server_url = (url or generator_url()).rstrip("/")
-    cases_cache: list[Any] | None = None
+    cases_cache: list[CaseSummary] | None = None
     scorer_cache: Any = None
 
-    def cases() -> list[Any]:
+    def cases() -> list[CaseSummary]:
         nonlocal cases_cache
-        if cases_cache is None:
-            cases_cache = test_cases(paths, store)
-        return cases_cache
+        with store_lock:
+            if not cases_cache:
+                cases_cache = test_cases(paths, store)
+            return cases_cache
+
+    def find_case(case_id: str) -> CaseSummary:
+        selected = next((case for case in cases() if case.case_id == case_id), None)
+        if selected is None:
+            raise HTTPException(404, "Unknown held-out test case.")
+        return selected
 
     def session(session_id: str) -> Session:
-        if session_id not in sessions:
-            raise HTTPException(404, "Unknown session. Start a new investigation.")
-        return sessions[session_id]
+        with sessions_lock:
+            if session_id not in sessions:
+                raise HTTPException(404, "Investigation expired. Start a new investigation.")
+            sessions.move_to_end(session_id)
+            return sessions[session_id]
 
-    def current(session_id: str) -> tuple[Session, Analysis]:
-        state = session(session_id)
+    def current(state: Session) -> Analysis:
         if state.analysis is None:
             raise HTTPException(400, "Analyse a case or uploaded account first.")
-        return state, state.analysis
+        return state.analysis
 
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(Path(__file__).parent / "chat_static" / "index.html")
+        directory = "workspace" if workspace else "chat_static"
+        return FileResponse(
+            static / directory / "index.html", headers={"Cache-Control": "no-cache"}
+        )
 
     @app.post("/api/sessions")
     def new_session() -> dict[str, str]:
         ident = uuid.uuid4().hex
-        sessions[ident] = Session()
+        with sessions_lock:
+            if len(sessions) >= MAX_SESSIONS:
+                sessions.popitem(last=False)
+            sessions[ident] = Session()
         return {"session_id": ident}
 
-    def server_status() -> tuple[bool, str, list[str]]:
-        up, detail = check_health(server_url)
-        try:
-            loaded = json.loads(detail).get("systems_loaded", []) if up else []
-        except (ValueError, AttributeError):
-            loaded = []
-        return up, detail, [s for s in SYSTEMS if s in loaded]
+    @app.delete("/api/sessions/{session_id}", status_code=204)
+    def close_session(session_id: str) -> Response:
+        with sessions_lock:
+            sessions.pop(session_id, None)
+        return Response(status_code=204)
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        up, detail, loaded = server_status()
+        up, detail = check_health(server_url)
+        metadata: dict[str, Any] = {}
+        if up:
+            try:
+                body = json.loads(detail)
+                if isinstance(body, dict):
+                    metadata = body
+            except ValueError:
+                pass  # A reachable non-generator service has no model metadata.
+        loaded = metadata.get("systems_loaded")
         return {
             "reachable": up,
             "detail": detail,
-            "systems": loaded,
+            "systems": [s for s in SYSTEMS if isinstance(loaded, list) and s in loaded],
+            "stub": metadata.get("stub") is True,
             "generator_url": server_url,
         }
+
+    @app.get("/api/sample")
+    def sample() -> Response:
+        return attachment("sample_transactions.csv", sample_csv_bytes(), "text/csv")
 
     @app.get("/api/cases")
     def list_cases() -> dict[str, Any]:
         return {"cases": [c.to_dict() for c in cases()]}
 
-    @app.post("/api/sessions/{session_id}/upload")
-    async def upload(session_id: str, file: Annotated[UploadFile, File()]) -> dict[str, Any]:
-        state = session(session_id)
-        parsed = parse_upload(file.filename or "upload", await file.read(), False)
-        if parsed.graph is None:
-            raise HTTPException(400, str(UploadError(parsed.report)))
-        state.upload = parsed
-        state.analysis = None
-        state.seed_node = None
-        state.narrative = None
-        state.verification = None
+    @app.get("/api/cases/{case_id}/accounts")
+    def case_accounts(case_id: str) -> dict[str, Any]:
+        selected = find_case(case_id)
+        try:
+            with store_lock:
+                graph = store.load_case(case_id)
+        except (ValueError, KeyError, FileNotFoundError) as exc:
+            raise HTTPException(400, str(exc)) from exc
         return {
-            "report": parsed.report.to_dict(),
-            "summary": parsed.report.summary(),
-            "accounts": [a.to_dict() for a in list_accounts(parsed.graph, top=50)],
+            "seed_node": selected.seed_node,
+            "accounts": [account.to_dict() for account in list_accounts(graph)],
         }
+
+    @app.post("/api/sessions/{session_id}/upload")
+    def upload(
+        session_id: str,
+        file: Annotated[UploadFile, File()],
+        skip_invalid_rows: bool = False,
+        limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    ) -> dict[str, Any]:
+        state = session(session_id)
+        with state.lock:
+            state.upload = None
+            state.index = None
+            state.clear_analysis()
+            content = file.file.read(MAX_UPLOAD_BYTES + 1)
+            if len(content) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "This file exceeds the 200 MiB upload limit.")
+            parsed = parse_upload(file.filename or "upload", content, skip_invalid_rows)
+            report = parsed.report.to_dict()
+            if parsed.graph is None:
+                raise HTTPException(
+                    400, {"message": str(UploadError(parsed.report)), "report": report}
+                )
+            state.upload = parsed
+            return {
+                "report": report,
+                "summary": report["summary"],
+                "accounts": [a.to_dict() for a in list_accounts(parsed.graph, top=limit)],
+            }
+
+    def analyse_source(state: Session, request: AnalysisRequest) -> tuple[Analysis, str | None]:
+        nonlocal scorer_cache
+        with store_lock:
+            if scorer_cache is None:
+                scorer_cache = scorer(paths)
+            case_scorer = scorer_cache
+        if request.case_id:
+            selected = find_case(request.case_id)
+            account = request.account or selected.seed_node
+            with store_lock:
+                if account == selected.seed_node:
+                    return (
+                        load_dataset_case(selected.case_id, store=store, scorer=case_scorer),
+                        selected.seed_node,
+                    )
+                graph = store.load_case(selected.case_id)
+            return analyse(graph, account, scorer=case_scorer, source="dataset"), selected.seed_node
+        if state.upload is None or state.upload.graph is None:
+            raise HTTPException(400, "Upload transactions before selecting an account.")
+        if not request.account:
+            raise HTTPException(400, "Select an account to analyse.")
+        graph = state.upload.graph
+        if state.index is None:
+            state.index = build_index(graph)
+        return (
+            analyse(graph, request.account, scorer=case_scorer, index=state.index, source="upload"),
+            None,
+        )
 
     @app.post("/api/sessions/{session_id}/analyse")
     def analyse_request(session_id: str, request: AnalysisRequest) -> dict[str, Any]:
-        nonlocal scorer_cache
         state = session(session_id)
-        try:
-            if request.case_id:
-                selected = next((c for c in cases() if c.case_id == request.case_id), None)
-                if selected is None:
-                    raise HTTPException(404, "Unknown test case.")
-                if scorer_cache is None:
-                    scorer_cache = scorer(paths)
-                account = request.account or selected.seed_node
-                if account == selected.seed_node:
-                    result = load_dataset_case(selected.case_id, store=store, scorer=scorer_cache)
-                else:
-                    result = analyse(
-                        store.load_case(selected.case_id),
-                        account,
-                        scorer=scorer_cache,
-                        source="dataset",
-                    )
-                seed = selected.seed_node
-            else:
-                if state.upload is None or state.upload.graph is None:
-                    raise HTTPException(400, "Upload transactions before selecting an account.")
-                if not request.account:
-                    raise HTTPException(400, "Select an account to analyse.")
-                if scorer_cache is None:
-                    scorer_cache = scorer(paths)
-                result = analyse(
-                    state.upload.graph, request.account, scorer=scorer_cache, source="upload"
-                )
-                seed = None
-        except (ValueError, KeyError, FileNotFoundError) as exc:
-            raise HTTPException(400, str(exc)) from exc
-        state.analysis = result
-        state.seed_node = seed
-        state.narrative = None
-        state.verification = None
-        return {
-            "case_id": result.case_id,
-            "focal_account": result.focal_account,
-            "source": result.source,
-            "score": result.score.to_dict(),
-            "stats": result.stats.to_dict(),
-            "notes": result.notes,
-        }
+        with state.lock:
+            state.clear_analysis()
+            try:
+                result, seed = analyse_source(state, request)
+            except (ValueError, KeyError, FileNotFoundError) as exc:
+                raise HTTPException(400, str(exc)) from exc
+            state.analysis, state.seed_node = result, seed
+            return {
+                "case_id": result.case_id,
+                "focal_account": result.focal_account,
+                "source": result.source,
+                "score": result.score.to_dict(),
+                "stats": result.stats.to_dict(),
+                "notes": result.notes,
+                "window": result.window,
+            }
 
     @app.get("/api/sessions/{session_id}/methods")
     def methods(session_id: str) -> dict[str, Any]:
-        state, analysis = current(session_id)
-        up, detail, loaded = server_status()
-        cached = [s for s in SYSTEMS if available_precomputed(analysis, s, paths, state.seed_node)]
+        state = session(session_id)
+        with state.lock:
+            analysis, seed = current(state), state.seed_node
+        status = health()
+        cached = [s for s in SYSTEMS if available_precomputed(analysis, s, paths, seed)]
         return {
-            "methods": ["Template", *loaded],
+            **status,
+            "methods": ["Template", *status["systems"]],
             "precomputed": cached,
-            "reachable": up,
-            "detail": detail,
         }
 
-    @app.post("/api/sessions/{session_id}/generate")
-    def generate_request(session_id: str, request: GenerationRequest) -> dict[str, Any]:
-        state, analysis = current(session_id)
+    def generate_result(state: Session, request: GenerationRequest) -> dict[str, Any]:
+        analysis = current(state)
         method = request.method
         cached = False
         if method == "Template":
@@ -223,9 +312,11 @@ def create_chat_app(paths: AppPaths, *, url: str | None = None) -> FastAPI:  # n
             if generator is None:
                 raise HTTPException(400, "No precomputed output exists for this case and system.")
         elif method in SYSTEMS:
-            up, _ = check_health(server_url)
+            status = health()
+            if status["reachable"] and method not in status["systems"]:
+                raise HTTPException(400, f"{method} is not loaded on the inference server.")
             generator, cached, can_run = choose_generator(
-                analysis, method, server_url, up, paths, state.seed_node
+                analysis, method, server_url, status["reachable"], paths, state.seed_node
             )
             if not can_run:
                 raise HTTPException(
@@ -252,32 +343,81 @@ def create_chat_app(paths: AppPaths, *, url: str | None = None) -> FastAPI:  # n
             "fallback": cached,
         }
 
+    @app.post("/api/sessions/{session_id}/generate")
+    def generate_request(session_id: str, request: GenerationRequest) -> dict[str, Any]:
+        state = session(session_id)
+        with state.lock:
+            state.clear_draft()
+            return generate_result(state, request)
+
     @app.get("/api/sessions/{session_id}/verification")
     def verification(session_id: str) -> dict[str, Any]:
-        state, _ = current(session_id)
-        if state.verification is None:
-            raise HTTPException(400, "Generate a narrative first.")
-        return state.verification.to_dict()
+        state = session(session_id)
+        with state.lock:
+            if state.verification is None:
+                raise HTTPException(400, "Generate a narrative first.")
+            return state.verification.to_dict()
 
     @app.get("/api/sessions/{session_id}/graph", response_class=HTMLResponse)
     def graph(session_id: str) -> str:
-        _, analysis = current(session_id)
+        state = session(session_id)
+        with state.lock:
+            analysis = current(state)
         return graph_html(analysis)
+
+    @app.get("/api/sessions/{session_id}/graph-data")
+    def graph_data(session_id: str) -> dict[str, Any]:
+        state = session(session_id)
+        with state.lock:
+            analysis = current(state)
+        graph = analysis.case
+        return {
+            "focal_account": analysis.focal_account,
+            "nodes": graph.nodes["node_id"].to_list(),
+            "edges": graph.edges.select(
+                "src",
+                "dst",
+                "timestamp",
+                "amount_paid",
+                "payment_currency",
+                "amount_received",
+                "receiving_currency",
+            ).to_dicts(),
+        }
+
+    def attachment(name: str, content: bytes, media_type: str) -> Response:
+        return Response(
+            content,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    def exports(session_id: str) -> dict[str, str]:
+        state = session(session_id)
+        with state.lock:
+            analysis = current(state)
+            if state.narrative is None or state.verification is None:
+                raise HTTPException(400, "Generate a narrative first.")
+            if state.export_files is None:
+                state.export_files = export_bundle(analysis, state.narrative, state.verification)
+            return state.export_files
+
+    @app.get("/api/sessions/{session_id}/exports/{name}")
+    def export_file(session_id: str, name: str) -> Response:
+        if name not in EXPORT_TYPES:
+            raise HTTPException(404, "Unknown evidence file.")
+        return attachment(name, exports(session_id)[name].encode(), EXPORT_TYPES[name])
 
     @app.get("/api/sessions/{session_id}/bundle")
     def bundle(session_id: str) -> Response:
-        state, analysis = current(session_id)
-        if state.narrative is None or state.verification is None:
-            raise HTTPException(400, "Generate a narrative first.")
-        files = export_bundle(analysis, state.narrative, state.verification)
+        files = exports(session_id)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
             for name, content in files.items():
                 archive.writestr(name, content)
-        return Response(
-            buf.getvalue(),
-            media_type="application/zip",
-            headers={"Content-Disposition": 'attachment; filename="evidence.zip"'},
-        )
+        return attachment("evidence.zip", buf.getvalue(), "application/zip")
 
     return app
