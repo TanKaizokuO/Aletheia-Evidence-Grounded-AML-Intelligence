@@ -632,9 +632,74 @@ Bronze's unbound "No structural laundering pattern is indicated" is rendered for
 cases that carry a detected fan-in/fan-out motif (7). **The instrument is faithful to its
 vocabulary; the vocabulary is not always faithful to English.** The same audit found S1
 claims Method B judged false that Method A did not flag (e.g. "the source data records no
-flagged transaction" on a case with one flagged transaction); whether Method A misses these
-is **open** and is the next thing to check. Method B at Haiku strength is not a usable
-second instrument: Phase 12's human ratings remain the only route to a defensible κ.
+flagged transaction" on a case with one flagged transaction); §4.12.1 checks them. Method B
+at Haiku strength is not a usable second instrument: Phase 12's human ratings remain the
+only route to a defensible κ.
+
+#### 4.12.1 Method A's S1 and B7 ZHR, audited in both directions (2026-12-13)
+
+Two read-only audits (Haiku 5.5 High; ledgers in `…/run_20261213T125319/audits/`
+`s1_b7_method_a_contradictions.md` and `s1_method_a_misses.md`, gitignored under D-098).
+The headline mechanisms were then re-counted independently against the fact records.
+
+**False flags (ZHR too low): none from the extractor.** All 18 contradicted claims, 10 in
+S1 and 8 in B7, are risk-descriptor phrases used outside their frozen binding:
+- "concentrated within a single day" with `span_hours` 25-43;
+- "heavily interlinked counterparties" with density 0.03-0.25;
+- "across multiple banks" / "spanning several institutions" at 2 banks.
+
+Bronze uses each phrase only inside its binding (0 exceptions in 15,707), so the checker is
+right by its contract. Zero come from the currency or typology defects (§6 item 19); the
+currency pattern over-captures in S1 text but never produces a scored claim. If plain English
+governed instead, the bracket would be S1 0.95-0.99 and B7 0.94-0.98. That is a reading,
+not a correction.
+
+**Misses (ZHR too high): yes.** Method A produces no claim from a negated statement, and
+the trained arms make negated errors that Bronze never makes:
+
+| Mechanism | S1 cases | B7 cases | Bronze (15,707) |
+|---|---:|---:|---:|
+| "assigns no laundering typology" on a case with a ground-truth typology | 9 | 0 | 0 (used only on the 4,704 `unclassified` cases) |
+| "no flagged transaction" with `labels.n_illicit_transactions` >= 1 | 5 | 5 | 0 (6,693 uses, all at 0) |
+| Of these, cases Method A scored ZHR-pass | 12 | 4 | — |
+| **ZHR, Method A** | **0.91** | **0.92** | 1.00 |
+| **ZHR, counting these two mechanisms** | **0.79** | **0.88** | 1.00 |
+
+S1 takes Bronze's unclassified-case sentence ("The source data assigns no laundering
+typology to this case, though N of its …") and writes it on labelled cases. B6 shows neither
+mechanism.
+
+These are **lower bounds**: only the two unambiguous mechanisms are counted. The audit also
+found:
+- 2 alignment errors (a stray "2" bound by value to `n_nodes`, so the illicit count went
+  unchecked);
+- 2 negated-membership claims no checker field covers;
+- 13 cases where "No structural laundering pattern" is stated while a frozen fan or stack
+  descriptor holds. This is interpretive, and Bronze does it in 604 of 2,257 such records.
+
+With these the audit's figure is S1 0.68. Method B judged 18 of its 110 S1 contradictions
+wrongly. **Two consequences:**
+- The B1-S1 ZHR gap is 0.21, not 0.09.
+- On this slice S1 falls below B7 rather than level with it.
+
+The checker returned no wrong verdict for a claim it was given. The defect is coverage:
+negation produces no claim. Every Method A ZHR in this file for a trained arm is an upper
+bound until that is fixed.
+
+The two mechanisms are now a supplementary column (D-123). `make negation-sweep
+SCORE_DIR=artifacts/metrics/sprint/20261213T073717` produced
+`artifacts/metrics/negation_sweep/20261213T085317/`:
+
+| System | ZHR Method A | ZHR with sweep | New fails |
+|---|---:|---:|---:|
+| B1 | 1.00 | 1.00 | 0 |
+| S1 | 0.91 | 0.79 | 12 |
+| B7 | 0.92 | 0.88 | 4 |
+| B6 | 0.63 | 0.63 | 0 |
+| B3h / B4h / B5h | 0.00 / 0.18 / 0.17 | unchanged | 0 |
+
+The rules fire on none of Bronze's 15,707 narratives. The sweep's counts match the hand
+count above exactly.
 
 **Silver pilot, 300 train cases, Haiku + Terra (balanced 150/150, deterministic
 assignment).** 881 calls. **Discard rate 0.94** (Haiku 0.973, Terra 0.907) against the 0.15
@@ -712,13 +777,21 @@ Kept under invariant 7, in the order they were found.
     words after a currency.** 72 of 97 contradicted claims in 30 Haiku zero-shot narratives
     are these artifacts; the ZHR of 0.00 would be ≈0.20 without them [INFERENCE]. Reported,
     not fixed (§4.12, D-122). The typology half is invisible on Bronze, S1 and B7 (H5 0.00
-    for all three); whether the currency half touches S1/B7's H2 has not been checked.
+    for all three). The currency half over-captures in S1 text but produces no scored claim
+    in S1 or B7 (§4.12.1).
 20. **Four frozen qualitative bindings hold while their English is false**: "heavily
     interlinked counterparties" with one counterparty, "rapid dispersal" with no outbound
     transfer, "one hop" at zero hops, "a single day" across midnight. Found by the
     independent judge on Bronze, the corpus our checker scores 1.0 (§4.12).
 21. **Silver discards 94% at the frozen gates** with Haiku and Terra as teachers, against a
     15% ceiling. Part of it is the alignment's dependence on Bronze's spelling of a value.
+22. **Method A cannot see a negated error, and the trained arms make them.**
+    - S1 writes "no laundering typology" on labelled cases and "no flagged transaction" when
+      one is flagged. Bronze never does either.
+    - Counting just these two, S1's ZHR is 0.79, not 0.91, and B7's is 0.88, not 0.92.
+    - None of S1's or B7's flagged claims is an extractor artifact; all 18 are descriptor
+      phrases outside their frozen binding.
+    - Every trained-arm ZHR from Method A is an upper bound (§4.12.1).
 
 ---
 

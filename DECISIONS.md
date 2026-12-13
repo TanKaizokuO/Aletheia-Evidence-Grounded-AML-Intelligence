@@ -3686,3 +3686,35 @@ subset is not built, because the pilot discards 94%.**
   subset was not run (~4,700 calls for ~95 records). The discard log is kept as the
   deliverable. The salience-drop cause is open; part of it is the alignment's dependence on
   Bronze's spelling of a value (D-054).
+
+## D-123
+
+**Method A's blindness to negated errors is reported as a supplementary "negation sweep"
+ZHR column, computed outside `eval/`; the frozen instrument and every number it produced
+are unchanged.**
+
+*Phase 10 reporting, 2026-12-13.*
+
+- **Finding.** Method A turns no negated sentence into a claim. S1 writes Bronze's
+  unclassified-case sentence ("assigns no laundering typology to this case") on 9 labelled
+  cases and "no flagged transaction" on 5 cases with a flagged transaction. B7 writes the
+  second on 5 cases. Bronze makes neither statement in any of its 15,707 narratives. On the
+  first-100 slice, S1's ZHR is 0.91 under Method A and 0.79 with the sweep; B7's is 0.92 and
+  0.88 (RESULTS §4.12.1).
+- **Choice.** Fixing the extractor is invariant-1 work: cue rules, oracle-style tests and a
+  full re-score with Bronze held at 1.0. The user chose to report instead.
+  `g2t_aml.experiments.negation_sweep` holds two rules, each unambiguous against the record:
+  - a negated typology when `typology.label` is not `unclassified`;
+  - a negated flag when `labels.n_illicit_transactions >= 1`.
+
+  `scripts/15b_negation_sweep.py` (`make negation-sweep SCORE_DIR=…`) adds the column to a
+  scored slice and writes a new directory.
+- **Guards.** A field that is absent or not a measured integer is skipped, never counted
+  (invariants 4 and 10). The script exits 2 if B1 trips a rule, because Bronze never makes
+  either statement. That guard caught a first draft that read "no typology claim is made
+  from shape" as a label claim.
+- **Scope.** Both rules are lower bounds on what Method A misses. The audit's further
+  mechanisms are not swept: alignment errors, negated membership, and "No structural
+  laundering pattern" alongside a frozen descriptor, which is interpretive. Every
+  trained-arm Method A ZHR is an upper bound, and the two columns are always reported side
+  by side.

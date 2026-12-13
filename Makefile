@@ -322,6 +322,10 @@ score-matrix:  ## [Phase 11] Score every completed matrix run (metrics.json + pe
 score-slice:  ## [Sprint] Score B1 + given generations on the first-100 test slice (SLICE_ARGS="--system S1=path")
 	uv run python scripts/15_score_slice.py $(SLICE_ARGS)
 
+.PHONY: negation-sweep
+negation-sweep:  ## [Sprint] Supplementary negation-sweep ZHR over a scored slice (SCORE_DIR=artifacts/metrics/sprint/<stamp>)
+	uv run python scripts/15b_negation_sweep.py --score-dir $(SCORE_DIR)
+
 .PHONY: aggregate
 aggregate: score-matrix  ## [Phase 11] Aggregate the matrix: tidy table, CIs, significance, LaTeX, figures
 	uv run python scripts/11a_aggregate.py

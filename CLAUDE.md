@@ -619,7 +619,9 @@ findings and the Phase 3 gate results, and `DECISIONS.md` D-010…D-102.
 1. **Read `PROGRESS.md` and run its status commands.** The GPU queue may be mid-run; it is
    the source of truth for what is running, what finished and what failed.
 2. When the queue finishes: `make aggregate`, then update `RESULTS.md` §4.9 and the Gate 8
-   verdict at three seeds.
+   verdict at three seeds. Score the new seeds with `make score-slice`, then
+   `make negation-sweep SCORE_DIR=…` on that directory. Report both ZHR columns, because
+   Method A cannot see negated errors and S1 makes them (D-123, RESULTS §4.12.1).
 3. **Credentials** → B3/B4/B5, then Silver, then the Method A/B κ. Spending needs the
    user's explicit go-ahead.
 4. **An annotator.** Nothing else unblocks Gold.
