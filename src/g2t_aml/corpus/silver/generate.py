@@ -701,6 +701,7 @@ def generate_one(
         counter=counter,
         tier=cfg.tier,
         seed=cfg.seed,
+        model_served=response.model_served,
     )
     return GenerationOutcome(
         case_id=case.case_id,
@@ -758,6 +759,7 @@ def build_silver_record(
     counter: TokenCounter,
     tier: str = "silver",
     seed: int = 42,
+    model_served: str = "",
 ) -> TrainingRecord:
     """Wrap a verified rewrite in a training record.
 
@@ -780,6 +782,9 @@ def build_silver_record(
         counter: Token counter for the length block.
         tier: Corpus tier.
         seed: The run's global seed.
+        model_served: The model string the provider reported for the accepted response,
+            recorded beside the requested ``model`` so a silent substitution is visible.
+            The ``generator`` block is open in the frozen schema, so this needs no bump.
 
     Returns:
         The record.
@@ -807,6 +812,7 @@ def build_silver_record(
             "family": spec.family,
             "provider": spec.provider,
             "model": spec.model,
+            "model_served": model_served,
             "source_tier": "bronze",
             "source_family": case.bronze.family,
             "source_variant": case.bronze.variant,

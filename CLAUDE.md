@@ -249,8 +249,16 @@ case and for different missing inputs.
   values, which is Enhanced Data. **The two bundles are licence-homogeneous and must never
   be merged**, and `tests/unit/test_release_packaging.py` is what enforces it.
 
-- **Silver is NOT built** — no API credentials, so zero teacher calls have been made. Run
-  `make silver-dry-run` before `make silver`. See PHASE_LOG Phase 5.
+- **Silver is NOT built.** With no API key, a 300-case pilot ran on Haiku 5.5 + GPT-6.1
+  Terra through omp `completion()` (`experiments/external/`) and **discarded 94%**, so the
+  1,573-case subset was not run. The same substitute ran B3h/B4h/B5h (never B3/B4/B5) and
+  Method B (κ 0.079, a failed validation). It also exposed two Method A cue-rule defects
+  (negated typology lists, the inflow currency span) and four binding/meaning gaps, all
+  reported and **not fixed** (RESULTS §4.12, D-122). Run `make silver-dry-run` before
+  `make silver` once real credentials exist.
+- **`make chat` serves an HTML chat interface on :8503** (`app/chat_api.py`,
+  `app/chat_static/index.html`) over the same backend as the Streamlit app; the shared
+  non-UI logic lives in `app/service.py`, and both front ends import it.
 - **Gold is NOT written** — no annotator has been recruited. The sample is drawn and
   reserved, the interface runs, and the ingestion path is verified end to end on real
   cases with hand-written narratives; **not one Gold narrative exists**. See PHASE_LOG

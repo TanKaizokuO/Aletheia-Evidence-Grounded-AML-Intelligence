@@ -559,6 +559,94 @@ a user-uploaded graph is not. On the sample upload all three LLM arms (S1, B7, B
 asserted at least one contradicted claim, which the app's verification flags. One upload
 is an observation, not a rate.
 
+### 4.12 Substitute-teacher runs: Haiku 5.5 and GPT-6.1 Terra (2026-12-13, D-122)
+
+No API key exists, so the LLM components ran on **Claude Haiku 5.5** and **GPT-6.1 Terra**
+via omp's stateless `completion()` (`g2t_aml.experiments.external`). **These are not the
+registered B3/B4/B5 rows.** The registry specifies a frontier teacher; these rows are labelled
+**B3h/B4h/B5h** and must never be read as B3/B4/B5. No sampling control, no token counts,
+price 0 (subscription quota is the real cap). Every response is cached by content hash, and
+each record carries the served model id (`model_served`): 100% `anthropic/claude-haiku-5-5`
+for Haiku calls and 100% `openai-codex/gpt-6.1-terra` for Terra calls. Runs:
+`artifacts/external_llm/run_20261213T125319/`; scoring:
+`artifacts/metrics/sprint/20261213T073717/` (same 100-case slice as §4.11, `--strict`).
+
+**Faithfulness, Method A (the frozen instrument), n = 100 each.**
+
+| System | Calls | ZHR [95% CI] | Precision | Coverage | Supported | Contradicted | Unverifiable |
+|---|---|---|---|---|---|---|---|
+| B1 Bronze | 0 | 1.000 [1.000, 1.000] | 1.000 | 0.850 | 1886 | 0 | 0 |
+| S1 | — | 0.910 [0.850, 0.960] | 0.983 | 0.776 | 1809 | 10 | 23 |
+| B7 | — | 0.920 [0.860, 0.970] | 0.984 | 0.777 | 1786 | 8 | 22 |
+| B6 | — | 0.630 [0.530, 0.720] | 0.749 | 0.482 | 1177 | 60 | 349 |
+| B3h zero-shot | 100 | 0.000 [0.000, 0.000] | 0.539 | 0.444 | 908 | 290 | 502 |
+| B4h few-shot | 100 | 0.180 [0.110, 0.260] | 0.781 | 0.503 | 1253 | 155 | 218 |
+| B5h agentic | 422 | 0.170 [0.100, 0.250] | 0.776 | 0.491 | 1257 | 159 | 224 |
+
+Fraction of narratives with ≥1 finding: B3h H2 0.20, H3 0.97, H5 0.92, H6 0.79, H8 0.89;
+B4h H2 0.36, H5 0.67, H6 0.16; B5h H2 0.39, H5 0.67, H6 0.15. H9 is 0.89 for every system,
+including B1.
+
+**The B3h/B4h/B5h ZHR is dominated by two Method A cue-rule defects, not by model
+error.** A read-only audit re-ran Method A on the first 30 B3h cases (97 contradicted
+claims): **72 are rule artifacts, 25 are H6 by design, 0 are independently identified model
+errors.** The two defects: (1) the typology surface scan scores the motif names inside a
+*negated* list ("No fan-in, fan-out, chain, cycle, bipartite, stack … motif was detected")
+as asserted typologies against `typology.label` (63 findings), and it also reads a true
+"the subgraph is bipartite" (a detected *motif*) as a typology claim; (2) the `total_inflow`
+cue absorbs the words after the currency ("Euro and outflow totalled") and then reports a
+currency mismatch (6), plus two `n_nodes` mis-bindings. The 25 H6 are "the 10,000.00 US
+Dollar reporting threshold", which is outside the vocabulary's phrase whitelist and is an
+error by the frozen definition. Counting only H6, B3h's ZHR on those 30 cases would be
+**≈0.20** [INFERENCE, 30 sorted cases, not a rescoring]. B4h (15 cases): 29 contradicted =
+1 real + 4 H6 + 24 artifacts. **Decision: reported, not fixed** (invariant 1; D-122). Both
+defects understate faithfulness for any narrative that departs from Bronze's phrasing, which
+is every non-Bronze-trained system; S1 and B7 phrase like Bronze and are largely unaffected.
+Audit ledgers (gitignored, CDLA-Sharing content): `…/run_20261213T125319/audits/`.
+
+**Method A / Method B agreement (Method B = Haiku decomposition + entailment against the
+serialised record, never calling `check_claim`), 300 narratives (B1, S1, B7 × 100).**
+
+| | Matched claims | Only A | Only B | Verdict κ | Verdict agreement | Boundary κ | Span F1 | Decision κ |
+|---|---|---|---|---|---|---|---|---|
+| Pooled | 886 | 4,658 | 4,927 | **0.079 (slight)** | 0.771 | 0.142 | 0.154 | 0.048 |
+| B1 | 376 | 1,510 | 1,572 | 0.000 | 0.777 | 0.148 | 0.195 | 0.000 |
+| S1 | 254 | 1,588 | 1,701 | 0.143 | 0.772 | 0.125 | 0.132 | 0.042 |
+| B7 | 256 | 1,560 | 1,654 | 0.102 | 0.762 | 0.155 | 0.134 | 0.055 |
+
+**κ fails as a validation, and the reasons are findings rather than noise.** (i) The two
+extractors segment differently: Method A claims are slot-level, Method B claims are
+clause-level, so only ~16% of claims match at all (span F1 0.15; mean IoU of the matched
+0.91). (ii) On B1, Method A's verdicts are constant (all supported), so κ is 0 by
+definition whatever the agreement. (iii) An audit of all **52** Bronze claims Method B
+called contradicted found **13 judge errors** (rounding under the "approximately"
+convention, the allowed synonym "conduit account", "unclassified" read as a typology),
+**29 binding/meaning gaps**, **0 checker or binding violations**, and 10 unclear. A
+binding/meaning gap is a controlled phrase whose frozen binding holds while its plain-English
+reading is false: "heavily interlinked counterparties" binds `structure.density >= 0.3` and
+fires on two-node cases with one counterparty (15); "rapid dispersal" binds
+`temporal.burst_window_hours <= 6` and fires with zero outbound transfers (4); "one hop from
+known illicit activity" binds `min_hops_to_known_illicit <= 1` and fires at 0 hops (6);
+"concentrated within a single day" binds `span_hours < 24` and fires across midnight (4).
+Bronze's unbound "No structural laundering pattern is indicated" is rendered for no-flag
+cases that carry a detected fan-in/fan-out motif (7). **The instrument is faithful to its
+vocabulary; the vocabulary is not always faithful to English.** The same audit found S1
+claims Method B judged false that Method A did not flag (e.g. "the source data records no
+flagged transaction" on a case with one flagged transaction); whether Method A misses these
+is **open** and is the next thing to check. Method B at Haiku strength is not a usable
+second instrument: Phase 12's human ratings remain the only route to a defensible κ.
+
+**Silver pilot, 300 train cases, Haiku + Terra (balanced 150/150, deterministic
+assignment).** 881 calls. **Discard rate 0.94** (Haiku 0.973, Terra 0.907) against the 0.15
+ceiling: `salient_facts_dropped` 282, `unverifiable_rate_exceeded` 179 (a case can carry
+both); 0 API discards. 18 kept, of which 2 fail the ten-point harness. The 1,573-case run
+was **not** made: at this rate it would cost ~4,700 calls for ~95 records. Run:
+`…/run_20261213T125319/silver_pilot300/` (`silver_discards.jsonl` is the deliverable). The
+cause of the salience drops is **not yet audited**: one smoke case shows a teacher writing
+the record's exact "3,693.10" where Bronze writes "approximately 3,693", which aligns to no
+Bronze slot (scored as dropped *and* unverifiable), so part of the 0.94 is the alignment's
+Bronze-spelling dependence (D-054) rather than teacher omission.
+
 ## 5. What is NOT MEASURED, and why
 
 | Quantity | Status | Blocker |
@@ -566,7 +654,9 @@ is an observation, not a rate.
 | **Gate 8 — does S1 beat A1 on faithfulness?** | **Pilot answered at seed 42: indistinguishable** (§4.9); the 15% demo-sprint retraining agrees (§4.11). Seeds 1337 and 2024 queued. | GPU time |
 | Every Layer 1 overlap metric (BLEU, ROUGE, METEOR, BERTScore) | **NOT MEASURED** | scored against Gold only; Gold does not exist |
 | The template-baseline finding (does a template score competitively on ROUGE?) | **NOT MEASURED** | Gold. `template_baseline_finding` runs the day one Gold narrative exists. |
-| **Method A / Method B extractor agreement κ** | **NOT MEASURED** | API credentials. This is the number that makes the faithfulness metric defensible rather than merely defined. |
+| **Method A / Method B extractor agreement κ** | **Measured with a substitute judge (Haiku 5.5): 0.079, slight** (§4.12). Not a validation: segmentation mismatch, constant B1 verdicts, and a judge that errs on 13 of 52 Bronze contradictions. A frontier-model Method B is still unmeasured. | API credentials for the registered judge; human ratings (Phase 12) |
+| Registered B3/B4/B5 (frontier teacher) | **NOT MEASURED**; substitute rows B3h/B4h/B5h on Haiku 5.5 exist (§4.12) | API credentials |
+| Silver corpus | **Pilot only**: 300 cases, 0.94 discard rate (§4.12); not built | discard rate; API credentials for the registered teachers |
 | 200 hand-labelled errors validating the taxonomy classifier | **NOT MEASURED** | Scoring Bronze yields only H9 findings, so there is no interesting error pool until a model arm exists. |
 | **Correlation of automatic metrics with human factual correctness** | **NOT MEASURED** | Phase 12 built, not run. Ethics approval **not applied for** (4-8 weeks, blocks all collection); only Bronze has generations, so a five-arm study has one arm; no rater recruited. See PHASE_LOG Phase 12 and D-092. |
 | Time-to-usable-draft per system, vs the Bronze template baseline | **NOT MEASURED** | same. This is the strongest deployment evidence the project can produce and it has no number. |
@@ -618,6 +708,17 @@ Kept under invariant 7, in the order they were found.
     run (D-108), a control arm whose soft tokens were ~100x the treatment's scale (D-111), and
     an aggregator that had never been fed a real run (D-112). Each is recorded with the run
     that found it.
+19. **Method A's typology scan reads negation as assertion, and its inflow cue absorbs the
+    words after a currency.** 72 of 97 contradicted claims in 30 Haiku zero-shot narratives
+    are these artifacts; the ZHR of 0.00 would be ≈0.20 without them [INFERENCE]. Reported,
+    not fixed (§4.12, D-122). The typology half is invisible on Bronze, S1 and B7 (H5 0.00
+    for all three); whether the currency half touches S1/B7's H2 has not been checked.
+20. **Four frozen qualitative bindings hold while their English is false**: "heavily
+    interlinked counterparties" with one counterparty, "rapid dispersal" with no outbound
+    transfer, "one hop" at zero hops, "a single day" across midnight. Found by the
+    independent judge on Bronze, the corpus our checker scores 1.0 (§4.12).
+21. **Silver discards 94% at the frozen gates** with Haiku and Terra as teachers, against a
+    15% ceiling. Part of it is the alignment's dependence on Bronze's spelling of a value.
 
 ---
 

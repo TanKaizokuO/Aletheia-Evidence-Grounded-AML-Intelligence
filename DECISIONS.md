@@ -3647,3 +3647,42 @@ records that the rule applied rather than making a new choice. Three facts carri
   reported as not performed, with the reason, per the fallback's last section.
 
 The external study remains the right instrument; an application submitted later reopens it.
+
+## D-122
+
+**With no API key, the LLM components run on Claude Haiku 5.5 and GPT-6.1 Terra through
+omp's stateless `completion()`, under their own labels (B3h/B4h/B5h); two Method A defects
+and four binding/meaning gaps they exposed are reported and not fixed; and the Silver
+subset is not built, because the pilot discards 94%.**
+
+*Phases 5, 10 and 11, 2026-12-13.*
+
+- **Mechanism.** `g2t_aml.experiments.external.backend.build_external_teacher` wraps a
+  `(system, user) -> (text, served_model)` callable in the existing `APITeacher`, so the
+  Silver loop, the B3/B4/B5 executors and Method B run unchanged. A served model that does
+  not contain the expected id is a `PermanentAPIError`, so a silent provider fallback cannot
+  pass as Haiku. Responses are cached by content hash, and `model_served` is written into
+  each Silver record's `generator` block (the schema allows additional properties). Prices
+  are 0 and token counts are unavailable; the subscription's 5-hour and weekly quotas are
+  the real cap. No temperature or top-p control (D-045 applies to these models too).
+- **Labels.** The registry's B3/B4/B5 specify a frontier teacher. Haiku rows are
+  **B3h/B4h/B5h** everywhere, and never fill a B3/B4/B5 cell. The Silver pilot's two
+  families are Anthropic (Haiku) and OpenAI (Terra), which satisfies the two-family rule;
+  that is a property of the pilot, not an endorsement of Haiku as a teacher.
+- **Method A defects, reported not fixed.** The typology surface scan scores names inside a
+  negated motif list, and a detected *motif*, as asserted typologies; the `total_inflow` cue
+  absorbs the words after a currency. Both are in `eval/` (invariant 1). Fixing them changes
+  every non-Bronze number and needs its own decision, tests and a full re-score with
+  Bronze held at 1.0. Until then, B3h/B4h/B5h ZHR is a lower bound, dominated by these
+  artifacts (RESULTS §4.12).
+- **Binding/meaning gaps.** "heavily interlinked counterparties", "rapid dispersal", "one
+  hop from known illicit activity" and "concentrated within a single day" can hold under
+  `vocab_v1.yaml` while false in plain English. Changing the vocabulary would be a breaking
+  change (invariant 9), so they are documented as a limitation of the instrument.
+- **Method B κ = 0.079 is reported as a failed validation, not as agreement.** The
+  extractors segment at different granularity, B1's Method A verdicts are constant, and
+  the Haiku judge erred on 13 of 52 Bronze contradictions.
+- **Silver.** The 300-case pilot discarded 94% (gate ceiling 15%), so the 1,573-case D-120
+  subset was not run (~4,700 calls for ~95 records). The discard log is kept as the
+  deliverable. The salience-drop cause is open; part of it is the alignment's dependence on
+  Bronze's spelling of a value (D-054).

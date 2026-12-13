@@ -307,7 +307,15 @@ def run_api_baseline(spec: SystemSpec, seed: int, directory: Path) -> dict[str, 
     """
     import os
 
-    from g2t_aml.corpus.silver.api_client import APITeacher, TeacherSpec
+    from g2t_aml.corpus.silver.api_client import (
+        APITeacher,
+        BudgetExceeded,
+        BudgetGuard,
+        CostTracker,
+        ErrorLog,
+        ResponseCache,
+        TeacherSpec,
+    )
     from g2t_aml.experiments.baselines import (
         DEFAULT_K_SHOT,
         Exemplar,
@@ -343,7 +351,16 @@ def run_api_baseline(spec: SystemSpec, seed: int, directory: Path) -> dict[str, 
         supports_sampling=False,
         api_key_env=api_key_env,
     )
-    teacher = APITeacher(teacher_spec)
+    # Cache, error log and budget live in the run directory: the path is the caller's, never
+    # a literal here. The cap comes from the spec so a matrix edit, not a code edit, moves it.
+    tracker = CostTracker()
+    teacher = APITeacher(
+        teacher_spec,
+        cache=ResponseCache(Path(directory) / "api_cache"),
+        tracker=tracker,
+        budget=BudgetGuard(float(spec.extra.get("budget_cap_usd", 700.0)), tracker),
+        errors=ErrorLog(Path(directory) / "api_errors.jsonl"),
+    )
 
     pool: tuple[Exemplar, ...] = ()
     if spec.executor in (Executor.API_FEW_SHOT, Executor.API_AGENTIC):
@@ -391,6 +408,8 @@ def run_api_baseline(spec: SystemSpec, seed: int, directory: Path) -> dict[str, 
                 output = generate_zero_shot(
                     record, teacher, system=spec.system_id, vocabulary=vocabulary
                 )
+        except BudgetExceeded:
+            raise
         except Exception:
             failures += 1
             log.exception("%s failed on case %s", spec.system_id, case_id)
