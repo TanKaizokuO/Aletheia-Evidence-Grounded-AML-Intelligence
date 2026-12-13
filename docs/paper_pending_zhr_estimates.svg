@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 262" role="img" aria-labelledby="title desc" color="#767676">
+  <style>@media (prefers-color-scheme: dark) { :root { color: #f0f3f6; } }</style>
+  <title id="title">ZHR forecasts for blocked experiments — estimates only</title>
+  <desc id="desc">Independent scenarios, not a leaderboard: full-regime A1 and B7 reruns 0.97 to 0.99; S1 with Bronze and Silver 0.93 to 0.99; S2 after Silver training below 0.10; facts-conditioned Elliptic2 0.90 to 0.99. Not measurements or confidence intervals.</desc>
+  <g fill="currentColor" font-family="sans-serif" font-size="15">
+    <text x="12" y="26" font-size="20" font-weight="bold">ZHR forecasts for blocked experiments — estimates only</text>
+    <text x="12" y="51">Different training or data conditions · not a leaderboard or confidence intervals</text>
+    <text x="12" y="89">A1/B7 · full-regime reruns</text>
+    <text x="12" y="127">S1 · Bronze + Silver</text>
+    <text x="12" y="165">S2 · after Silver training</text>
+    <text x="12" y="203">Elliptic2 · facts-conditioned</text>
+    <text x="628" y="89">0.97–0.99</text>
+    <text x="628" y="127">0.93–0.99</text>
+    <text x="628" y="165">&lt;0.10</text>
+    <text x="628" y="203">0.90–0.99</text>
+    <g text-anchor="middle" font-size="14">
+      <text x="272" y="248">0.00</text><text x="357" y="248">0.25</text>
+      <text x="442" y="248">0.50</text><text x="527" y="248">0.75</text>
+      <text x="612" y="248">1.00</text>
+    </g>
+  </g>
+  <g fill="none" stroke="currentColor">
+    <path opacity="0.23" d="M272 68v157m85-157v157m85-157v157m85-157v157m85-157v157"/>
+    <path d="M272 225H612"/>
+    <g stroke-width="2">
+      <path id="full-regime-reruns" d="M601.8 84H608.6M601.8 77v14M608.6 77v14"/>
+      <path id="s1-silver" d="M588.2 122H608.6M588.2 115v14M608.6 115v14"/>
+      <path id="s2-silver" d="M275 160H302M281 154l-6 6 6 6"/>
+      <circle cx="306" cy="160" r="4"/>
+      <path id="elliptic2" d="M578 198H608.6M578 191v14M608.6 191v14"/>
+    </g>
+  </g>
+</svg>
