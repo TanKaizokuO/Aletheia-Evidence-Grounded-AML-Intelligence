@@ -271,8 +271,12 @@ case and for different missing inputs.
   split S1 scores ZHR 0.979 and coverage 0.766 against the template's 1.000 and 0.853, and
   H9 is 0.903 for B1, B2, S1 and A1 on exactly the same cases. The pre-registered
   consequence holds: **the contribution is the corpus and the evaluation framework.**
-  RESULTS.md §4.9, D-114. Seeds 1337/2024 and the rest of the GPU matrix are queued
-  (`PROGRESS.md` is the live run state; read it before touching anything GPU-side).
+  RESULTS.md §4.9, D-114. The 15% demo-sprint regime has now run S1, A1 and B7 at seeds 42,
+  1337 and 2024: Gate 8 is indistinguishable at all three, A1 numerically ahead each time
+  (RESULTS §4.11.1). Every sprint checkpoint is mirrored locally, SHA-256-verified and
+  read-only, in `artifacts/model_backup/2026-12-13/` (`backup.sh` re-runs it). The
+  full-regime A1 seed 1337 and the rest of the GPU matrix are still open (`PROGRESS.md` is
+  the live run state; read it before touching anything GPU-side).
 - **Everything that runs on the GPU goes through WSL and a detached queue.**
   `/home/user/g2t-run/launch_gpu.sh` (re)starts it and the queue skips finished work; the
   Windows task `G2T-KeepWSLAlive` must be running or WSL kills the jobs when the SSH session
@@ -618,10 +622,10 @@ findings and the Phase 3 gate results, and `DECISIONS.md` D-010…D-102.
 
 1. **Read `PROGRESS.md` and run its status commands.** The GPU queue may be mid-run; it is
    the source of truth for what is running, what finished and what failed.
-2. When the queue finishes: `make aggregate`, then update `RESULTS.md` §4.9 and the Gate 8
-   verdict at three seeds. Score the new seeds with `make score-slice`, then
-   `make negation-sweep SCORE_DIR=…` on that directory. Report both ZHR columns, because
-   Method A cannot see negated errors and S1 makes them (D-123, RESULTS §4.12.1).
+2. Sprint seeds are done (RESULTS §4.11.1). Any new run: score it with `make score-slice`,
+   then `make negation-sweep SCORE_DIR=…` on that directory, and report both ZHR columns,
+   because Method A cannot see negated errors (D-123, RESULTS §4.12.1).
+   `09b_compare_arms.py` exits 2 on "indistinguishable"; treat that as a verdict.
 3. **Credentials** → B3/B4/B5, then Silver, then the Method A/B κ. Spending needs the
    user's explicit go-ahead.
 4. **An annotator.** Nothing else unblocks Gold.

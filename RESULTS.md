@@ -559,6 +559,84 @@ a user-uploaded graph is not. On the sample upload all three LLM arms (S1, B7, B
 asserted at least one contradicted claim, which the app's verification flags. One upload
 is an observation, not a rate.
 
+#### 4.11.1 Seeds 1337 and 2024 under the same regime (2026-12-14)
+
+S1, A1 and B7 were retrained at seeds 1337 and 2024, one RTX A4000 host per seed, under
+exactly the §4.11 regime: 15% subset, one epoch, 49 optimiser steps, ~2.8–2.9 h per arm. Every
+generator seed reads the seed-42 encoder (D-116). A1 at seed 1337 hit a full disk on its
+first attempt (`15-42-09_generator_a1`, kept) and was resumed from its step-25 checkpoint
+(D-110; `resumed_from.json` in `19-12-09_generator_a1`). B7 at seed 1337 was rerun from
+scratch after the same failure. All six runs decoded the slice with 100 of 100 rows.
+
+Scored together with the seed-42 runs by `scripts/15_score_slice.py`
+(`artifacts/metrics/sprint/20261213T190917/`), with the D-123 sweep alongside
+(`artifacts/metrics/negation_sweep/20261213T190929/`). Method A only. Every checkpoint,
+including the `*_resume.pt` files, is mirrored locally with host-computed SHA-256 manifests
+(`artifacts/model_backup/2026-12-13/`, gitignored).
+
+| System | ZHR [95% CI] | ZHR with sweep | Precision | Coverage | Contradicted | H2 | Sweep: neg_typology / neg_flagged |
+|---|---|---:|---:|---:|---:|---:|---|
+| S1 seed 42 | 0.910 [0.850, 0.960] | 0.79 | 0.983 | 0.776 | 10 | 0.090 | 9 / 5 |
+| S1 seed 1337 | 0.880 [0.810, 0.940] | 0.86 | 0.980 | 0.777 | 13 | 0.120 | 0 / 2 |
+| S1 seed 2024 | 0.900 [0.840, 0.950] | 0.90 | 0.980 | 0.768 | 11 | 0.100 | 1 / 0 |
+| A1 seed 42 | 0.830 [0.750, 0.900] | 0.82 | 0.972 | 0.776 | 21 | 0.170 | 0 / 4 |
+| A1 seed 1337 | 0.850 [0.780, 0.920] | 0.82 | 0.977 | 0.766 | 17 | 0.150 | 0 / 4 |
+| A1 seed 2024 | 0.870 [0.800, 0.930] | 0.86 | 0.974 | 0.762 | 15 | 0.120 | 1 / 1 |
+| B7 seed 42 | 0.920 [0.860, 0.970] | 0.88 | 0.984 | 0.777 | 8 | 0.080 | 0 / 5 |
+| B7 seed 1337 | 0.860 [0.790, 0.920] | 0.84 | 0.974 | 0.777 | 18 | 0.140 | 0 / 2 |
+| B7 seed 2024 | 0.880 [0.810, 0.940] | 0.85 | 0.979 | 0.775 | 14 | 0.120 | 1 / 3 |
+
+A case can trip both sweep rules, so the two counts need not sum to the new fails. Critical
+error rate is 0.000 and H9 is 0.890 in every row, as in §4.11.
+
+**Three seeds, mean (sd).**
+
+| Arm | ZHR Method A | ZHR with sweep | Precision | Coverage |
+|---|---|---|---|---|
+| S1 | 0.897 (0.015) | 0.850 (0.056) | 0.981 (0.002) | 0.774 (0.005) |
+| A1 | 0.850 (0.020) | 0.833 (0.023) | 0.974 (0.002) | 0.768 (0.007) |
+| B7 | 0.887 (0.031) | 0.857 (0.021) | 0.979 (0.005) | 0.776 (0.001) |
+
+**Gate 8 at every seed: indistinguishable**, with A1 numerically ahead each time
+(`artifacts/metrics/sprint/gate8_sprint_seed{42,1337,2024}_*.json`; each rests on one
+aligned step, step 25, and about 10 validation cases):
+
+| Seed | S1 probe supported | A1 probe supported | S1 − A1 | Verdict (tolerance 0.02) |
+|---|---:|---:|---:|---|
+| 42 | 0.9543 | 0.9579 | −0.0036 | indistinguishable |
+| 1337 | 0.9630 | 0.9737 | −0.0107 | indistinguishable |
+| 2024 | 0.9592 | 0.9686 | −0.0094 | indistinguishable |
+
+`09b_compare_arms.py` exits 2 on "indistinguishable"; that is a verdict, not an error.
+
+**Paired on the same 100 cases, seed-matched.** The scoring run compares all 45 pairs of
+ten systems, so Holm adjustment now runs over a family of 45 rather than §4.11's 15. The
+seed-42 precision difference A1 − S1 (−0.011) was significant at 15 (p 0.018) and is not
+at 45 (p 0.282). Nothing in the table is significant.
+
+| Seed | A1 − S1 ZHR [95% CI] | B7 − S1 ZHR [95% CI] | A1 − S1 precision | B7 − S1 precision |
+|---|---|---|---|---|
+| 42 | −0.080 [−0.160, 0.000] | +0.010 [−0.050, +0.080] | −0.011 | +0.001 |
+| 1337 | −0.030 [−0.070, 0.000] | −0.020 [−0.050, 0.000] | −0.003 | −0.006 |
+| 2024 | −0.030 [−0.080, +0.020] | −0.020 [−0.070, +0.030] | −0.007 | −0.002 |
+
+**What the three seeds say.**
+1. **The §4.11 reading holds.** S1 is never significantly better than the shuffled-graph
+   control or the no-graph baseline. A1 sits below S1 at every seed by 0.03–0.08 ZHR, B7 is
+   within ±0.02, and Gate 8 is indistinguishable at all three seeds. S1's gate stays at 0.62
+   (mean 0.6211 at seed 1337, 0.6215 at 2024), and the soft tokens get 0.04–0.05 of uniform
+   attention: the model does not use them.
+2. **The 12 sweep fails at S1 seed 42 do not recur at other seeds.** The negated typology
+   (9 cases at seed 42) drops to 0 and 1, so it is seed-specific rather than a property of
+   S1. The negated flag (0–5 cases per run) appears in eight of the nine trained runs,
+   across all three arms, including B7, which has no graph; it reuses Bronze's "no flagged
+   transaction" sentence on cases that do have flagged transactions.
+3. **With the sweep, S1 and B7 are level** (0.850 vs 0.857); the S1 seed-42 gap to B7 in
+   §4.12.1 is one seed's typology negation.
+4. **Every slice number sits below the full-regime value** (S1 0.9803 three-seed, §4.10).
+   Three seeds rule out a single unlucky seed as the explanation; the 15% subset is still the
+   most economical reading and is still untested.
+
 ### 4.12 Substitute-teacher runs: Haiku 5.5 and GPT-6.1 Terra (2026-12-13, D-122)
 
 No API key exists, so the LLM components ran on **Claude Haiku 5.5** and **GPT-6.1 Terra**
@@ -699,7 +777,9 @@ SCORE_DIR=artifacts/metrics/sprint/20261213T073717` produced
 | B3h / B4h / B5h | 0.00 / 0.18 / 0.17 | unchanged | 0 |
 
 The rules fire on none of Bronze's 15,707 narratives. The sweep's counts match the hand
-count above exactly.
+count above exactly. Across seeds 1337 and 2024 (§4.11.1) S1's negated typology drops to 0
+and 1 case, so S1's 0.79 at seed 42 is one seed's behaviour; its three-seed mean with the
+sweep is 0.850, level with B7's 0.857.
 
 **Silver pilot, 300 train cases, Haiku + Terra (balanced 150/150, deterministic
 assignment).** 881 calls. **Discard rate 0.94** (Haiku 0.973, Terra 0.907) against the 0.15
@@ -716,7 +796,7 @@ Bronze-spelling dependence (D-054) rather than teacher omission.
 
 | Quantity | Status | Blocker |
 |---|---|---|
-| **Gate 8 — does S1 beat A1 on faithfulness?** | **Pilot answered at seed 42: indistinguishable** (§4.9); the 15% demo-sprint retraining agrees (§4.11). Seeds 1337 and 2024 queued. | GPU time |
+| **Gate 8 — does S1 beat A1 on faithfulness?** | **Answered: indistinguishable.** Full regime at seeds 42 and 2024 (§4.10); the 15% demo-sprint retraining at seeds 42, 1337 and 2024 (§4.11.1). Full-regime seed 1337 is still missing (A1 failed its overfit check, D-119). | GPU time for full-regime seed 1337 |
 | Every Layer 1 overlap metric (BLEU, ROUGE, METEOR, BERTScore) | **NOT MEASURED** | scored against Gold only; Gold does not exist |
 | The template-baseline finding (does a template score competitively on ROUGE?) | **NOT MEASURED** | Gold. `template_baseline_finding` runs the day one Gold narrative exists. |
 | **Method A / Method B extractor agreement κ** | **Measured with a substitute judge (Haiku 5.5): 0.079, slight** (§4.12). Not a validation: segmentation mismatch, constant B1 verdicts, and a judge that errs on 13 of 52 Bronze contradictions. A frontier-model Method B is still unmeasured. | API credentials for the registered judge; human ratings (Phase 12) |
