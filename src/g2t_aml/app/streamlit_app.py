@@ -13,18 +13,11 @@ streamlit and pyvis are imported here and nowhere else in the package.
 
 from __future__ import annotations
 
-import json
-import os
-import tempfile
-import urllib.error
-import urllib.request
-from pathlib import Path
 from typing import Any
 
 import streamlit as st
 import streamlit.components.v1 as components
 
-from g2t_aml.app.generation import PrecomputedGenerator, RemoteLLMGenerator
 from g2t_aml.app.pipeline import (
     AppPaths,
     DatasetStore,
@@ -35,16 +28,25 @@ from g2t_aml.app.pipeline import (
     export_bundle,
     generate,
     list_accounts,
-    list_test_cases,
     load_dataset_case,
     resolve_paths,
     verify,
 )
 from g2t_aml.app.protocol import SYSTEMS
 from g2t_aml.app.results import Analysis, Narrative, Verification
-from g2t_aml.app.upload import ParsedUpload, parse_transactions, write_sample_csv
+from g2t_aml.app.service import (
+    check_health,
+    choose_generator,
+    connection_fallback,
+    generator_url,
+    graph_html,
+    parse_upload,
+    sample_csv_bytes,
+    scorer,
+    test_cases,
+)
+from g2t_aml.app.upload import ParsedUpload
 
-DEFAULT_GENERATOR_URL = "http://127.0.0.1:8000"
 SAMPLE_FOCAL = "011|8SYN0001A"
 MODE_UPLOAD = "Upload transactions"
 MODE_HELDOUT = "Held-out AMLworld test case"
@@ -57,8 +59,6 @@ METHOD_HELP = {
 }
 PRECOMPUTED_LABEL = "Precomputed output (genuine model output generated offline), not live"
 SCORE_CAPTION = "Model score is a triage signal, not proof of wrongdoing."
-FOCAL_COLOUR = "#d62728"
-NODE_COLOUR = "#7f9bb5"
 
 
 # ------------------------------------------------------------------ cached ---
@@ -94,13 +94,7 @@ def _test_cases(limit: int = 40) -> list[Any]:
     Returns:
         Case summaries, or an empty list when the store or manifest is missing.
     """
-    paths = _paths()
-    if paths.splits_dir is None or not _store().available():
-        return []
-    try:
-        return list_test_cases(_store(), paths.splits_dir, limit=limit)
-    except (FileNotFoundError, OSError):
-        return []
+    return test_cases(_paths(), _store(), limit)
 
 
 @st.cache_resource(show_spinner=False)
@@ -110,10 +104,7 @@ def _scorer() -> EncoderScorer | NullScorer:
     Returns:
         The scorer.
     """
-    candidate = EncoderScorer.from_checkpoints_dir(_paths().checkpoints_dir)
-    if candidate.checkpoint is not None and candidate.checkpoint.is_file():
-        return candidate
-    return NullScorer("no encoder checkpoint is configured on this machine")
+    return scorer(_paths())
 
 
 @st.cache_data(show_spinner=False)
@@ -123,8 +114,7 @@ def _sample_csv_bytes() -> bytes:
     Returns:
         The CSV bytes.
     """
-    with tempfile.TemporaryDirectory() as tmp:
-        return write_sample_csv(Path(tmp) / "sample_transactions.csv").read_bytes()
+    return sample_csv_bytes()
 
 
 @st.cache_resource(show_spinner="Validating upload...")
@@ -139,92 +129,7 @@ def _parse(name: str, content: bytes, skip_invalid: bool) -> ParsedUpload:
     Returns:
         The parse result; its report holds every issue.
     """
-    return parse_transactions(content, name=name, skip_invalid_rows=skip_invalid)
-
-
-# ------------------------------------------------------------------ server ---
-
-
-def generator_url() -> str:
-    """Return the configured inference-server URL.
-
-    Returns:
-        ``$G2T_GENERATOR_URL`` or the local default.
-    """
-    return os.environ.get("G2T_GENERATOR_URL", DEFAULT_GENERATOR_URL).rstrip("/")
-
-
-def check_health(url: str) -> tuple[bool, str]:
-    """Ask the inference server whether it is up.
-
-    Args:
-        url: Server root.
-
-    Returns:
-        ``(reachable, detail)``; the detail is the server's reply or the failure reason.
-    """
-    try:
-        with urllib.request.urlopen(url + "/health", timeout=3.0) as response:
-            body = response.read().decode("utf-8", errors="replace")
-        try:
-            return True, json.dumps(json.loads(body))[:300]
-        except json.JSONDecodeError:
-            return True, body[:300]
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-        return False, str(exc)
-
-
-# ------------------------------------------------------------------- graph ---
-
-
-def graph_html(analysis: Analysis) -> str:
-    """Render the case as a self-contained interactive pyvis page.
-
-    Args:
-        analysis: The investigation.
-
-    Returns:
-        HTML with the focal account highlighted and per-edge tooltips giving the amount,
-        currency and time of each transaction (amounts are never summed across currencies).
-    """
-    from pyvis.network import Network
-
-    net = Network(height="560px", width="100%", directed=True, cdn_resources="in_line")
-    net.set_options(
-        json.dumps(
-            {
-                "physics": {"solver": "forceAtlas2Based", "stabilization": {"iterations": 150}},
-                "edges": {"arrows": {"to": {"enabled": True, "scaleFactor": 0.5}}},
-                "interaction": {"hover": True, "tooltipDelay": 80},
-            }
-        )
-    )
-    focal = analysis.focal_account
-    for node in analysis.case.nodes["node_id"].to_list():
-        is_focal = node == focal
-        net.add_node(
-            node,
-            label=node.split("|")[-1],
-            title=f"{node}" + ("\nFOCAL ACCOUNT" if is_focal else ""),
-            color={"background": FOCAL_COLOUR, "border": "#7f0000"} if is_focal else NODE_COLOUR,
-            size=32 if is_focal else 14,
-            borderWidth=4 if is_focal else 1,
-        )
-    for row in analysis.case.edges.iter_rows(named=True):
-        stamp = row.get("timestamp")
-        paid = f"{row['amount_paid']:,.2f} {row['payment_currency']}"
-        tip = f"{row['src']} -> {row['dst']}\nPaid: {paid}\nTime: {stamp}"
-        if row.get("receiving_currency") != row.get("payment_currency"):
-            tip += f"\nReceived: {row['amount_received']:,.2f} {row['receiving_currency']}"
-        touches_focal = focal in (row["src"], row["dst"])
-        net.add_edge(
-            row["src"],
-            row["dst"],
-            title=tip,
-            color="#e07b7b" if touches_focal else "#b0b0b0",
-            width=2 if touches_focal else 1,
-        )
-    return str(net.generate_html())
+    return parse_upload(name, content, skip_invalid)
 
 
 # ------------------------------------------------------------------- state ---
@@ -504,30 +409,6 @@ def section_results(analysis: Analysis) -> None:
         st.markdown("**Detected patterns:** " + ", ".join(p.name for p in stats.patterns))
 
 
-def _available_precomputed(analysis: Analysis, system: str) -> PrecomputedGenerator | None:
-    """Return a precomputed generator when one is legitimate for this analysis.
-
-    Args:
-        analysis: The investigation.
-        system: The LLM system.
-
-    Returns:
-        A generator only for an unmodified held-out dataset case with a cached narrative;
-        never for an upload.
-    """
-    inp = st.session_state.get("analysis_input")
-    if analysis.source != "dataset" or inp is None:
-        return None
-    _, source, account = inp
-    if account != getattr(source, "seed_node", None):
-        return None
-    artifacts = _paths().artifacts_dir
-    if artifacts is None:
-        return None
-    gen = PrecomputedGenerator(artifacts / "demo" / "precomputed.jsonl", system)
-    return gen if gen.has(analysis.case_id) else None
-
-
 def _server_status(url: str) -> bool:
     """Show the inference server's reachability with a re-check button.
 
@@ -568,20 +449,21 @@ def _choose_generator(
     Returns:
         ``(generator, use_precomputed, can_run)``.
     """
-    if method == "Template":
-        return "template", False, True
-    assert method in SYSTEMS
-    if up:
-        return RemoteLLMGenerator(url, method), False, True
-    if _fresh_health(url):
-        return RemoteLLMGenerator(url, method), False, True
-    pre = _available_precomputed(analysis, method)
-    if pre is not None:
+    if method != "Template":
+        assert method in SYSTEMS
+    if method != "Template" and not up:
+        up = _fresh_health(url)
+    inp = st.session_state.get("analysis_input")
+    seed = getattr(inp[1], "seed_node", None) if inp else None
+    generator, cached, can_run = choose_generator(analysis, method, url, up, _paths(), seed)
+    if cached:
         st.warning(
             f"The server is unreachable. A {method} narrative exists for this "
             f"held-out case: {PRECOMPUTED_LABEL}."
         )
-        return pre, True, True
+        return generator, True, True
+    if can_run:
+        return generator, False, True
     reason = (
         "uploads are never served precomputed output"
         if analysis.source != "dataset"
@@ -589,32 +471,6 @@ def _choose_generator(
     )
     st.error(f"{method} needs the GPU server, which is unreachable; {reason}.")
     return "template", False, False
-
-
-def _connection_fallback(
-    analysis: Analysis, narrative: Narrative, generator: Any, method: str, url: str
-) -> Narrative | None:
-    """Serve precomputed output after a remote connection failure confirmed by a fresh check.
-
-    Args:
-        analysis: The investigation.
-        narrative: The failed remote narrative.
-        generator: The generator that produced it.
-        method: The chosen method.
-        url: The generator server URL.
-
-    Returns:
-        A precomputed narrative, or None when the failure was not a connection error, the
-        fresh health check says the server is up, or no legitimate precomputed output exists.
-    """
-    if not isinstance(generator, RemoteLLMGenerator) or not narrative.error:
-        return None
-    if "could not reach the inference server" not in narrative.error:
-        return None
-    if _fresh_health(url):
-        return None
-    pre = _available_precomputed(analysis, method)
-    return generate(analysis, pre) if pre is not None else None
 
 
 def _run_generation(analysis: Analysis, generator: Any, method: str, url: str = "") -> None:
@@ -629,7 +485,9 @@ def _run_generation(analysis: Analysis, generator: Any, method: str, url: str = 
     with st.status("Generating and verifying...", expanded=True) as status:
         st.write(f"Generating with {method}")
         narrative = generate(analysis, generator)
-        fallback = _connection_fallback(analysis, narrative, generator, method, url)
+        inp = st.session_state.get("analysis_input")
+        seed = getattr(inp[1], "seed_node", None) if inp else None
+        fallback = connection_fallback(analysis, narrative, generator, method, url, _paths(), seed)
         if fallback is not None:
             st.warning(f"The server became unreachable; {PRECOMPUTED_LABEL}.")
             narrative = fallback

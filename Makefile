@@ -394,6 +394,10 @@ benchmark-gate:  ## [Phase 13] The gate: protocol, percentiles, cost model, tabl
 app:  ## Launch the investigation app (upload or held-out case -> graph -> SAR -> verification)
 	$(RUN) --extra app streamlit run src/g2t_aml/app/streamlit_app.py
 
+.PHONY: chat
+chat:  ## Launch the local HTML investigation chat on port 8503
+	$(RUN) --extra chat python scripts/16_serve_chat.py
+
 .PHONY: demo-cache
 demo-cache:  ## Build the app's precomputed-narrative cache (DEMO_ARGS="--system S1=<run>/generations.jsonl ...")
 	$(RUN) python scripts/15_build_demo_cache.py $(DEMO_ARGS)

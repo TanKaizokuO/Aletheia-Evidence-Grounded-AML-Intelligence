@@ -2,6 +2,13 @@
 
 Aletheia was developed as *Graph2Text AML*; the Python package is still `g2t_aml`.
 
+## Chat interface
+
+Run `make chat` and open <http://127.0.0.1:8503>. Upload transactions or choose a
+held-out case, then generate and verify a draft narrative. Template generation runs locally;
+model methods require the separately configured inference server. The interface is for
+investigator review, not filing.
+
 **Generating Suspicious Activity Report narratives from flagged transaction subgraphs.**
 
 [![licence: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue.svg)](LICENSE)
