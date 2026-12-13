@@ -35,7 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     Returns:
         The parser.
     """
-    parser = argparse.ArgumentParser(description="Graph2Text AML inference server.")
+    parser = argparse.ArgumentParser(description="Aletheia inference server.")
     parser.add_argument("--stub", action="store_true", help="serve template text, no torch")
     parser.add_argument(
         "--base-model",

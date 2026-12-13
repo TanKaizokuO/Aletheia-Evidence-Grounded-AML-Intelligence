@@ -799,8 +799,8 @@ def section_downloads() -> None:
 
 def main() -> None:
     """Lay out the page top to bottom."""
-    st.set_page_config(page_title="Graph2Text AML", layout="wide")
-    st.title("Graph2Text AML - transaction investigation")
+    st.set_page_config(page_title="Aletheia", layout="wide")
+    st.title("Aletheia - transaction investigation")
     st.caption(
         "Select transactions, analyse an account, draft a SAR narrative and check it against "
         "the facts. The output is a draft for an investigator, not a finding."

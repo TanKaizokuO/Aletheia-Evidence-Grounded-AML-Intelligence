@@ -812,7 +812,7 @@ def create_app(backend: GeneratorBackend, *, api_key: str | None = None) -> Any:
             "the inference server needs FastAPI and uvicorn: `uv sync --extra serve` "
             "(or `pip install fastapi uvicorn`)"
         )
-    app = FastAPI(title="Graph2Text AML inference server", version=PROTOCOL_VERSION)
+    app = FastAPI(title="Aletheia inference server", version=PROTOCOL_VERSION)
 
     @app.get("/health")
     def health() -> Any:

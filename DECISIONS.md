@@ -3621,3 +3621,29 @@ cases; decoding costs about 25-27 min per 100 cases for the fine-tuned arms (S1 
 check, so `training.skip_overfit_check` was added to actually skip it. B7's overfit-check
 step-0 loss, logged before the skip existed, was 2.3443, matching S1's prior 2.34, so the
 D-111 scale-defect tell (near 4.9) did not fire. Results are in `RESULTS.md` §4.11.
+
+## D-121
+
+**The Phase 12 fallback trigger has fired: the ethics application was not submitted by
+2026-09-15, so the human evaluation is the internal expert review in
+`docs/human_study/fallback_governance.md`, reported under that name and with its four
+limitations.**
+
+*Phase 12, 2026-12-13.*
+
+The trigger is submission, not approval (D-092), and on 2026-12-13 nothing has been
+submitted. `fallback_governance.md` decided in advance what happens next, so this entry
+records that the rule applied rather than making a new choice. Three facts carried forward:
+
+- **The instrument is unchanged.** The interface, blinding, scales, anchored training pack
+  and block design are the same code; only the reviewers and the governance differ. The
+  words "user study", "expert evaluation" and "practitioner evaluation" are not used of it.
+- **Stimuli now exist for four of the five `DEFAULT_SYSTEMS`.** Bronze, S1, S2 and B7 have
+  generations on the D-120 100-case slice; B3 still needs API credentials. Those
+  generations are subset-regime outputs (D-120) and a study built from them says so.
+  `scripts/12_build_study.py` has not been run.
+- **The blocker is now people, not paperwork.** No reviewer (2-4 group members or
+  collaborators with financial-crime knowledge) has been named. If none is, Layer 3 is
+  reported as not performed, with the reason, per the fallback's last section.
+
+The external study remains the right instrument; an application submitted later reopens it.

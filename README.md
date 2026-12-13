@@ -1,4 +1,6 @@
-# Graph2Text AML
+# Aletheia — Evidence-Grounded AML Intelligence
+
+Aletheia was developed as *Graph2Text AML*; the Python package is still `g2t_aml`.
 
 **Generating Suspicious Activity Report narratives from flagged transaction subgraphs.**
 
@@ -93,8 +95,8 @@ Requires [`uv`](https://docs.astral.sh/uv/) and nothing else — it fetches Pyth
 itself.
 
 ```bash
-git clone https://github.com/MobsLInep/graph2text-aml.git
-cd graph2text-aml
+git clone https://github.com/TanKaizokuO/Aletheia-Evidence-Grounded-AML-Intelligence.git
+cd Aletheia-Evidence-Grounded-AML-Intelligence
 
 make install        # CPU-only: no torch, no CUDA. Everything below except training.
 make install-stats  # + scipy/statsmodels. Still no torch. Required by `make smoke`.
@@ -310,11 +312,11 @@ delivered and deferred.
 ```bibtex
 @software{samaddar2026graph2text,
   author  = {Samaddar, Shreyansh},
-  title   = {Graph2Text AML: graph-conditioned generation of Suspicious
+  title   = {Aletheia: graph-conditioned generation of Suspicious
              Activity Report narratives},
   year    = {2026},
   version = {0.1.0},
-  url     = {https://github.com/MobsLInep/graph2text-aml}
+  url     = {https://github.com/TanKaizokuO/Aletheia-Evidence-Grounded-AML-Intelligence}
 }
 ```
 

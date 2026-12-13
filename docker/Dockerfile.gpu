@@ -1,4 +1,4 @@
-# Graph2Text AML -- GPU image.
+# Aletheia -- GPU image.
 #
 # Covers phases 7-9 and 11-13: the graph encoder, the fusion layer, QLoRA finetuning and
 # the experiment matrix. Everything phases 1-6 and 10 do runs here too, so this image is a

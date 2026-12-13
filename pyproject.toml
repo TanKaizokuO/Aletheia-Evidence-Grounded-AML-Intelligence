@@ -1,11 +1,11 @@
 [project]
 name = "g2t-aml"
 version = "0.1.0"
-description = "Graph2Text AML: graph-conditioned generation of Suspicious Activity Report narratives"
+description = "Aletheia: graph-conditioned generation of Suspicious Activity Report narratives"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Graph2Text AML authors" }]
+authors = [{ name = "Aletheia authors" }]
 keywords = ["anti-money-laundering", "graph-neural-networks", "explainability", "nlg"]
 classifiers = [
   "Programming Language :: Python :: 3.11",

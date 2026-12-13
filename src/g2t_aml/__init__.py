@@ -1,4 +1,4 @@
-"""Graph2Text AML: graph-conditioned generation of SAR narratives."""
+"""Aletheia: graph-conditioned generation of SAR narratives."""
 
 __version__ = "0.1.0"
 

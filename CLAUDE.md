@@ -1,4 +1,4 @@
-# Graph2Text AML — standing brief
+# Aletheia (formerly Graph2Text AML) — standing brief
 **Read this first, every session.** It is the durable context for this repository. If
 something here is wrong or stale, fix it here rather than working around it.
 
@@ -6,8 +6,8 @@ something here is wrong or stale, fix it here rather than working around it.
 
 ## 1. What this is
 
-**Graph2Text AML** takes a financial transaction subgraph that has been flagged as
-suspicious and generates a human-readable **Suspicious Activity Report (SAR) narrative**
+**Aletheia** (developed as Graph2Text AML) takes a financial transaction subgraph that has
+been flagged as suspicious and generates a human-readable **Suspicious Activity Report (SAR) narrative**
 that a financial-crime investigator can use as a first draft.
 
 The contribution is the shift from opaque classification — *"node is illicit, score
@@ -224,9 +224,10 @@ them.
 complete, validated machinery and no data or no run**, for the same shape of reason in each
 case and for different missing inputs.
 
-- **The repository is public and released at `v0.1.0`.**
-  <https://github.com/MobsLInep/graph2text-aml>. `make quickstart` reproduces one published
-  result from a clean clone in 1.5 s against an exact golden file; `make verify-release`
+- **The repository is public**, at
+  <https://github.com/TanKaizokuO/Aletheia-Evidence-Grounded-AML-Intelligence> (fresh
+  history, 2026-12-13); release `v0.1.0` was published on `MobsLInep/graph2text-aml`.
+  `make quickstart` reproduces one published result from a clean clone in 1.5 s against an exact golden file; `make verify-release`
   runs nine checks against a `git archive` export and is scheduled weekly in CI. Both
   Docker images are digest-pinned and run the quickstart at build time. **Two release
   criteria are open and neither is a code action**: the Zenodo DOI is not minted (needs a

@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "Graph2Text AML: graph-conditioned generation of Suspicious Activity Report narratives"
+title: "Aletheia: graph-conditioned generation of Suspicious Activity Report narratives"
 abstract: >-
-  Graph2Text AML generates human-readable Suspicious Activity Report (SAR) narratives
+  Aletheia generates human-readable Suspicious Activity Report (SAR) narratives
   from financial transaction subgraphs flagged as suspicious, shifting anti-money-
   laundering model output from opaque classification to investigator-usable explanation.
   The system couples a graph attention encoder to a QLoRA-finetuned large language model
@@ -15,8 +15,8 @@ type: software
 version: 0.1.0
 date-released: "2026-08-06"
 license: Apache-2.0
-repository-code: "https://github.com/MobsLInep/graph2text-aml"
-url: "https://github.com/MobsLInep/graph2text-aml"
+repository-code: "https://github.com/TanKaizokuO/Aletheia-Evidence-Grounded-AML-Intelligence"
+url: "https://github.com/TanKaizokuO/Aletheia-Evidence-Grounded-AML-Intelligence"
 authors:
   - family-names: Samaddar
     given-names: Shreyansh

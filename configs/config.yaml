@@ -1,4 +1,4 @@
-# Hydra composition root for Graph2Text AML.
+# Hydra composition root for Aletheia.
 #
 # Nothing in src/ may hardcode a filesystem path: every root lives under `paths`
 # and is reached via cfg.paths.*. See CLAUDE.md, "Code conventions".

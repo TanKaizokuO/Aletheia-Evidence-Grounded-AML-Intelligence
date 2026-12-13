@@ -1,4 +1,4 @@
-# Graph2Text AML -- CPU image.
+# Aletheia -- CPU image.
 #
 # Covers phases 1-6 and 10: ingestion, splits, the fact layer, Bronze/Silver corpus
 # construction and evaluation. Those are CPU-only *by design* -- the default install pulls

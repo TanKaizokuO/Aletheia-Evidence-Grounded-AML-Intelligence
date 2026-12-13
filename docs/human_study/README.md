@@ -41,3 +41,6 @@ that document — reported honestly as such, with its limitations stated in the 
 
 That is a materially weaker piece of evidence. It is chosen over nothing, and it is not
 chosen over a real study unless the calendar forces it.
+
+**Status, 2026-12-13: the trigger fired.** No application was submitted by 2026-09-15, so
+the internal expert review is in force (D-121). No reviewer has been named yet.
