@@ -1,0 +1,79 @@
+# @package generator
+# Phase 9. The `train` block moved to configs/training/generator.yaml so that the model and
+# the regime version separately: an arm changes the model, an OOM fallback changes the
+# regime, and a checkpoint records both (D-067).
+name: llama31_8b_qlora
+base_model: meta-llama/Llama-3.1-8B-Instruct
+dtype: bfloat16
+# flash_attention_2 needs Ampere or newer. Fall back to `sdpa` on older cards; it changes
+# throughput, which Phase 13 reports, and nothing else.
+attn_implementation: flash_attention_2
+# 2048, not the 4096 Phase 4 assumed. Every soft token is a token the narrative cannot use,
+# and 2048 fits the serialised facts plus a full narrative with room to spare. Reducing it
+# further is the documented OOM fallback and MUST be applied to every arm or none — it
+# changes how much of the fact record survives truncation, which is a change to the input.
+max_seq_len: 2048
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_compute_dtype: bfloat16
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  # The fusion projector is trained in full and saved with the adapter. It is NEW
+  # parameters, not an adaptation of existing ones, so there is nothing for a low-rank
+  # update to be low-rank against. It also trains in fp32 and is never quantised —
+  # models/fusion/base.py:assert_projector_is_fp32 enforces that after PEFT has walked the
+  # module tree, which is the window in which it would otherwise be silently cast.
+  modules_to_save: [fusion_projector]
+  bias: none
+
+# full        instruction + serialised facts + graph  (S1, B8)
+# none        instruction + graph only                (S2, the headline arm)
+# serialised  instruction + serialised facts, no graph (B7, the text-only baseline)
+text_mode: full
+# False builds a text-only model with no encoder and no projector: the B7 baseline.
+use_fusion: true
+# The Phase 7 encoder was selected on val AUC-PR; unfreezing it lets the narrative loss
+# undo that selection, so an unfrozen run is a separate arm rather than a better default.
+freeze_encoder: true
+# Which Phase 7 checkpoint every generator arm reads its encoder from, at EVERY generator
+# seed. The central-claim seeds are 42/1337/2024 (D-081) and Phase 7 trained at 42/43/44,
+# so "the encoder at the generator's seed" exists only for 42. Seed 42 is the encoder whose
+# scores are in the fact records (`make score-cases`), and holding it fixed makes the
+# across-seed spread a measure of generator training alone (D-116).
+encoder_seed: 42
+gradient_checkpointing: true
+# A checkpoint written by the trainer. When set, the entrypoint trains nothing: it loads the
+# adapters, the fusion projector and the encoder, and decodes the test split. This is how
+# A5 reuses S1's weights, and how a finished arm is re-decoded without retraining it.
+resume_from: null
+
+generate:
+  # Cases per decoding batch. Generation holds no backward graph, so it fits more rows
+  # than training does; it changes throughput and nothing else.
+  batch_size: 8
+  # Cases per batch when the guard decodes: each case is n_candidates rows, so 2 cases at
+  # four candidates is eight rows, the greedy batch's size. Sixteen ran out of memory on
+  # 16 GB (A5, 2026-11-09). The prompt pass runs once per case either way.
+  guard_batch_size: 2
+  # Decode only the first N test cases by case id. null decodes the whole split, which is
+  # what every reported number uses.
+  test_limit: null
+  # false ends the run after training, with the checkpoints written and no test decode.
+  # The matrix trains every arm first and decodes them afterwards under one decoding
+  # policy, so a decode setting decided later cannot leave two arms decoded differently.
+  decode_test: true
+  max_new_tokens: 512
+  # Greedy for every reported number: a sampled number is a sample, and reporting one
+  # without its variance overstates precision.
+  do_sample: false
+  # The guard's candidate sampling, which is a different claim and a different table row.
+  guard_temperature: 0.6
+  guard_top_p: 0.9
+  guard_n_candidates: 4
